@@ -8,3 +8,27 @@
 @import './features/dashboard-plan/dashboard-plan.css';
 @import './features/booking-chat/booking-chat.css';
 @import './features/vendor/vendor.css';
+/* Make every input, dropdown and textarea match the dark brown theme */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+select,
+textarea {
+  background-color: #1B0D14 !important;
+  color: #F8EBD8 !important;
+  border-color: #4A2634 !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #C9B0B8 !important;
+}
+
+select option {
+  background: #2A141E;
+  color: #F8EBD8;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #1B0D14 inset !important;
+  -webkit-text-fill-color: #F8EBD8 !important;
+}
