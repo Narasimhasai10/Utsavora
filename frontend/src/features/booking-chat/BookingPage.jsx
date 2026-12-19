@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { formatINR } from '../dashboard-plan/engine/planner.js';
 import PaymentModal from './PaymentModal.jsx';
+import BlockedDatesPanel from '../../shared/components/BlockedDatesPanel.jsx';
+import { useI18n, getTodayIST } from '../../i18n/index.js';
 
 export default function BookingPage({
   user,
@@ -10,6 +12,7 @@ export default function BookingPage({
   onBookingConfirmed,
   onViewMyBookings
 }) {
+  const { t } = useI18n();
   if (!vendor) return null;
 
   const isHall = vendor.type === 'hall' || Boolean(vendor.capacity);
@@ -18,10 +21,20 @@ export default function BookingPage({
   // Current Step: 1 | 2 | 3
   const [currentStep, setCurrentStep] = useState(1);
 
-  // STEP 1: Date & Time
-  const bookedDates = vendor.bookedDates || ['2026-12-10', '2026-12-15', '2026-12-25', '2027-01-14'];
+  // STEP 1: Date & Time (Asia/Kolkata today onwards)
+  const todayIST = getTodayIST();
+  const blockedDates = useMemo(
+    () => (vendor.blockedDates || vendor.raw?.blockedDates || []).map(d => String(d).trim().slice(0, 10)).filter(d => d >= todayIST),
+    [vendor, todayIST]
+  );
+  const bookedDates = useMemo(
+    () => (vendor.bookedDates || vendor.raw?.bookedDates || []).map(d => String(d).trim().slice(0, 10)).filter(d => d >= todayIST),
+    [vendor, todayIST]
+  );
   const [selectedDate, setSelectedDate] = useState(() => {
-    return plannerAnswers?.functionDate || '2026-12-18';
+    const preferred = plannerAnswers?.functionDate || plannerAnswers?.eventDate || '';
+    if (preferred && preferred >= todayIST) return preferred;
+    return todayIST;
   });
   const [timeSlot, setTimeSlot] = useState('full-day'); // 'morning' | 'evening' | 'full-day' | 'custom'
   const [customStartTime, setCustomStartTime] = useState('08:00');
@@ -86,13 +99,22 @@ export default function BookingPage({
 
   const handleNextStep = () => {
     if (currentStep === 1) {
+      if (blockedDates.includes(selectedDate)) {
+        setDateError(t('blockedDates.alertMessage'));
+        return;
+      }
       if (bookedDates.includes(selectedDate)) {
-        setDateError(`The date ${selectedDate} is already booked for this venue.`);
+        setDateError(t('blockedDates.alreadyBooked'));
         return;
       }
       setDateError('');
       setCurrentStep(2);
     } else if (currentStep === 2) {
+      if (blockedDates.includes(selectedDate)) {
+        setDateError(t('blockedDates.alertMessage'));
+        setCurrentStep(1);
+        return;
+      }
       setCurrentStep(3);
     }
   };
@@ -177,12 +199,14 @@ export default function BookingPage({
             <input
               type="date"
               value={selectedDate}
-              min="2026-11-25"
+              min={todayIST}
               onChange={(e) => {
                 const val = e.target.value;
                 setSelectedDate(val);
-                if (bookedDates.includes(val)) {
-                  setDateError(`Note: ${val} is currently booked. Please select an alternate date.`);
+                if (blockedDates.includes(val)) {
+                  setDateError(t('blockedDates.alertMessage'));
+                } else if (bookedDates.includes(val)) {
+                  setDateError(t('blockedDates.alreadyBooked'));
                 } else {
                   setDateError('');
                 }
@@ -190,10 +214,21 @@ export default function BookingPage({
               style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid var(--line)', fontSize: '1rem', background: 'var(--card)', color: 'var(--text)' }}
             />
             {dateError && (
-              <div style={{ color: 'var(--rose)', fontSize: '0.85rem', marginTop: '6px' }}>
+              <div role="alert" style={{ color: 'var(--rose)', fontSize: '0.85rem', marginTop: '6px' }}>
                 ⚠️ {dateError}
               </div>
             )}
+
+            <BlockedDatesPanel
+              blockedDates={blockedDates}
+              bookedDates={bookedDates}
+              selectedDate={selectedDate}
+              selectable={true}
+              onSelectDate={(ymd) => {
+                setSelectedDate(ymd);
+                setDateError('');
+              }}
+            />
           </div>
 
           <div style={{ marginBottom: '24px' }}>
@@ -293,7 +328,7 @@ export default function BookingPage({
               </div>
             </div>
             {editingField === 'guests' && (
-              <div style={{ padding: '10px 14px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '10px' }}>
+              <div className="utsv-booking-edit-inputs" style={{ padding: '10px 14px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '10px' }}>
                 <input type="number" value={guests} onChange={(e) => setGuests(Number(e.target.value))} style={{ width: '100px', padding: '6px' }} />
               </div>
             )}
@@ -312,7 +347,7 @@ export default function BookingPage({
                   </div>
                 </div>
                 {editingField === 'hall' && (
-                  <div style={{ padding: '10px 14px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '10px' }}>
+                  <div className="utsv-booking-edit-inputs" style={{ padding: '10px 14px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '10px' }}>
                     <button type="button" className="pill" onClick={() => setHallCondition('ac')}>AC</button>
                     <button type="button" className="pill" onClick={() => setHallCondition('non-ac')} style={{ marginLeft: '8px' }}>Non-AC</button>
                   </div>
@@ -334,7 +369,7 @@ export default function BookingPage({
                   </div>
                 </div>
                 {editingField === 'cater' && (
-                  <div style={{ padding: '10px 14px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '10px' }}>
+                  <div className="utsv-booking-edit-inputs" style={{ padding: '10px 14px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '10px' }}>
                     <select value={servingStyle} onChange={(e) => setServingStyle(e.target.value)}>
                       <option value="buffet">Buffet</option>
                       <option value="banana leaf">Banana Leaf</option>
@@ -363,6 +398,20 @@ export default function BookingPage({
           >
             Review Cost Summary →
           </button>
+          {Array.isArray(vendor.amenities) && vendor.amenities.length > 0 && (
+            <div style={{ marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--line)' }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#f8ebd8', marginBottom: '8px' }}>
+                {t('amenities.title')}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {vendor.amenities.map((a, idx) => (
+                  <span key={idx} style={{ background: 'var(--bg)', border: '1px solid var(--line)', color: '#FFE7B0', fontSize: '0.78rem', padding: '4px 10px', borderRadius: '99px' }}>
+                    ✓ {a}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -442,7 +491,14 @@ export default function BookingPage({
             </button>
             <button
               type="button"
-              onClick={() => setPaymentModalOpen(true)}
+              onClick={() => {
+                if (blockedDates.includes(selectedDate)) {
+                  setDateError(t('blockedDates.alertMessage'));
+                  setCurrentStep(1);
+                  return;
+                }
+                setPaymentModalOpen(true);
+              }}
               style={{
                 flex: 2,
                 padding: '12px',

@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { prisma } from "../../utils/prisma.js";
 import { requireAuth } from "../auth-users-admin/auth.middleware.js";
 import { getPaymentProvider } from "./adapters/payments/index.js";
+import { getDateRangeIST } from "../../utils/dateIST.js";
 
 const router = Router();
 const paymentProvider = getPaymentProvider();
@@ -44,6 +45,25 @@ router.post("/create-order", requireAuth, async (req, res, next) => {
 
     if (booking.holdExpiresAt && new Date(booking.holdExpiresAt) < new Date()) {
       return res.status(410).json({ error: { message: "Booking hold has expired. Please select dates again." } });
+    }
+
+    // Item 4: Re-check vendor blocked dates at the moment payment order is created
+    const bookingDates = getDateRangeIST(booking.startDate, booking.endDate || booking.startDate);
+    if (bookingDates.length > 0) {
+      const blocks = await prisma.availabilityBlock.findMany({
+        where: {
+          branchId: booking.branchId,
+          date: { in: bookingDates }
+        }
+      });
+      if (blocks.length > 0) {
+        return res.status(409).json({
+          error: {
+            code: "DATE_BLOCKED",
+            message: "This date is not available. The vendor has blocked it. Please choose another date."
+          }
+        });
+      }
     }
 
     const providerOrder = await paymentProvider.createOrder({
@@ -106,6 +126,25 @@ router.post("/confirm", requireAuth, async (req, res, next) => {
 
     if (booking.userId !== req.user.id) {
       return res.status(403).json({ error: { message: "Forbidden" } });
+    }
+
+    // Item 4: Re-check vendor blocked dates before confirming payment
+    const confirmDates = getDateRangeIST(booking.startDate, booking.endDate || booking.startDate);
+    if (confirmDates.length > 0) {
+      const blocks = await prisma.availabilityBlock.findMany({
+        where: {
+          branchId: booking.branchId,
+          date: { in: confirmDates }
+        }
+      });
+      if (blocks.length > 0) {
+        return res.status(409).json({
+          error: {
+            code: "DATE_BLOCKED",
+            message: "This date is not available. The vendor has blocked it. Please choose another date."
+          }
+        });
+      }
     }
 
     // Verify with provider

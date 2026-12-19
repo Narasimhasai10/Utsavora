@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getVendorBranches, saveVendorBranch, deleteVendorBranch } from '../../shared/data-service/index.js';
 import PhotoUploader from '../dashboard-plan/PhotoUploader.jsx';
+import CustomAmenitiesEditor from '../../shared/components/CustomAmenitiesEditor.jsx';
 import { verifyDocument } from '../../shared/utils/verify.js';
 import { VENDOR_CONFIG } from '../dashboard-plan/engine/config.js';
 import districtsData from '../../shared/data/districts.json' with { type: 'json' };
@@ -959,6 +960,11 @@ export default function VendorHalls({ vendor, onNavigate }) {
                       );
                     })}
                   </div>
+                  <CustomAmenitiesEditor
+                    fixedAmenities={AVAILABLE_AMENITIES}
+                    amenities={formData.amenities}
+                    onChange={(next) => setFormData((prev) => ({ ...prev, amenities: next }))}
+                  />
                 </div>
               )}
             </div>

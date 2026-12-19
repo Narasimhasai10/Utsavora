@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { EVENT_TYPES, CITIES_BY_STATE } from './events.js';
 import { formatINR, formatLakhCrore } from './engine/budgetEngine.js';
+import { useI18n, translateCity, translateState, getTodayIST } from '../../i18n/index.js';
 
 export default function PlannerForm({
   initialData = {},
   onSubmit,
   onCancel
 }) {
+  const { t, lang } = useI18n();
   // Event Type
   const [eventType, setEventType] = useState(initialData.eventType || initialData.event || 'wedding');
 
@@ -93,20 +95,20 @@ export default function PlannerForm({
   const validateForm = () => {
     const errs = {};
     if (!budget || budget < 20000) {
-      errs.budget = 'Please enter a realistic budget of at least ₹20,000.';
+      errs.budget = t('planner.validationBudget');
     }
     if (!guests || guests < 20) {
-      errs.guests = 'Please enter at least 20 guests.';
+      errs.guests = t('planner.validationGuests');
     }
     if (!city) {
-      errs.city = 'Please select a city for your event.';
+      errs.city = t('dashboard.chooseCity');
     }
     if (!eventDate) {
-      errs.eventDate = 'Please select the date of your celebration.';
+      errs.eventDate = t('planner.eventDate');
     }
     if ((serviceNeed === 'hall' || serviceNeed === 'both') && bookingDuration === 'multi-day') {
       if (!daysCount || daysCount < 2) {
-        errs.daysCount = 'Multiple days booking must be at least 2 days.';
+        errs.daysCount = t('planner.daysCount');
       }
     }
     setErrors(errs);
@@ -121,6 +123,7 @@ export default function PlannerForm({
     }
 
     const payload = {
+      lang,
       event: eventType,
       eventType,
       city,
@@ -169,19 +172,19 @@ export default function PlannerForm({
             type="button"
             className="planner-back-btn"
             onClick={onCancel}
-            aria-label="Back to dashboard"
+            aria-label={t('common.back')}
           >
-            ← Back
+            ← {t('common.back').replace(/^←\s*/, '')}
           </button>
-          <div className="planner-badge">AI Event Planner</div>
+          <div className="planner-badge">{t('planner.heading')}</div>
         </div>
 
         <div className="planner-heading-group">
           <h1 className="planner-main-title">
-            Tell us about your <span>{selectedEventObj.name.toLowerCase()}</span>
+            {t('planner.heading')} — <span>{t(`events.${selectedEventObj.id}`) !== `events.${selectedEventObj.id}` ? t(`events.${selectedEventObj.id}`) : selectedEventObj.name}</span>
           </h1>
           <p className="planner-sub-title">
-            Answer a few quick questions so our AI can curate verified halls and caterers matching your budget.
+            {t('planner.subtitle')}
           </p>
         </div>
 
@@ -190,12 +193,12 @@ export default function PlannerForm({
               SECTION 1: CELEBRATION, LOCATION & DATE (ALWAYS VISIBLE)
              ========================================================= */}
           <div className="planner-section-box">
-            <h2 className="planner-section-title">1. Celebration & Date</h2>
+            <h2 className="planner-section-title">1. {t('planner.selectEvent')}</h2>
 
             {/* Event Chips */}
             <div className="form-field-group">
-              <label className="field-label-bold">Event Type</label>
-              <div className="chips" role="radiogroup" aria-label="Choose event type">
+              <label className="field-label-bold">{t('planner.selectEvent')}</label>
+              <div className="chips" role="radiogroup" aria-label={t('planner.selectEvent')}>
                 {EVENT_TYPES.filter(e => e.id !== 'more' && e.id !== 'andmore' && e.name !== 'And more').map((ev) => (
                   <button
                     key={ev.id}
@@ -208,7 +211,7 @@ export default function PlannerForm({
                     aria-pressed={eventType === ev.id}
                     onClick={() => setEventType(ev.id)}
                   >
-                    <span>{ev.emoji}</span> {ev.name}
+                    <span>{ev.emoji}</span> {t(`events.${ev.id}`) !== `events.${ev.id}` ? t(`events.${ev.id}`) : ev.name}
                   </button>
                 ))}
               </div>
@@ -217,7 +220,7 @@ export default function PlannerForm({
             {/* City & State Dropdowns */}
             <div className="form-row-2col">
               <div className="form-field-group">
-                <label htmlFor="state-select" className="field-label-bold">State</label>
+                <label htmlFor="state-select" className="field-label-bold">{t('planner.state')}</label>
                 <select
                   id="state-select"
                   className="vedika-input"
@@ -225,13 +228,13 @@ export default function PlannerForm({
                   onChange={(e) => handleStateChange(e.target.value)}
                 >
                   {Object.keys(CITIES_BY_STATE).map((s) => (
-                    <option key={s} value={s}>{s}</option>
+                    <option key={s} value={s}>{translateState(s, lang)}</option>
                   ))}
                 </select>
               </div>
 
               <div className="form-field-group">
-                <label htmlFor="city-select" className="field-label-bold">City / Town</label>
+                <label htmlFor="city-select" className="field-label-bold">{t('planner.city')}</label>
                 <select
                   id="city-select"
                   className={`vedika-input ${errors.city ? 'has-error' : ''}`}
@@ -242,7 +245,7 @@ export default function PlannerForm({
                   }}
                 >
                   {availableCities.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c}>{translateCity(c, lang)}</option>
                   ))}
                 </select>
                 {errors.city && <p className="field-error-text">{errors.city}</p>}
@@ -251,13 +254,13 @@ export default function PlannerForm({
 
             {/* Event Date */}
             <div className="form-field-group">
-              <label htmlFor="event-date" className="field-label-bold">Event Date</label>
+              <label htmlFor="event-date" className="field-label-bold">{t('planner.eventDate')}</label>
               <input
                 id="event-date"
                 type="date"
                 className={`vedika-input ${errors.eventDate ? 'has-error' : ''}`}
                 value={eventDate}
-                min={new Date().toISOString().split('T')[0]}
+                min={getTodayIST()}
                 onChange={(e) => {
                   setEventDate(e.target.value);
                   if (errors.eventDate) setErrors(prev => ({ ...prev, eventDate: null }));
@@ -276,7 +279,7 @@ export default function PlannerForm({
             {/* Total Budget */}
             <div className="form-field-group">
               <div className="field-header-row">
-                <label htmlFor="budget-slider" className="field-label-bold">Total Budget</label>
+                <label htmlFor="budget-slider" className="field-label-bold">{t('planner.totalBudget')}</label>
                 <span className="field-highlight-text">{formatINR(budget)} ({formatLakhCrore(budget)})</span>
               </div>
               <input
@@ -312,12 +315,12 @@ export default function PlannerForm({
 
             {/* I need */}
             <div className="form-field-group">
-              <label className="field-label-bold">I need</label>
-              <div className="service-need-grid" role="radiogroup" aria-label="Services needed">
+              <label className="field-label-bold">{t('planner.serviceNeed')}</label>
+              <div className="service-need-grid" role="radiogroup" aria-label={t('planner.serviceNeed')}>
                 {[
-                  { id: 'hall', label: 'Hall only', icon: '🏛', desc: 'Venue & decor' },
-                  { id: 'catering', label: 'Catering only', icon: '🍽', desc: 'Dining & hospitality' },
-                  { id: 'both', label: 'Both', icon: '✨', desc: 'Venue + Catering bundle' }
+                  { id: 'hall', label: t('planner.hallOnly'), icon: '🏛', desc: t('planner.hallCost') },
+                  { id: 'catering', label: t('planner.cateringOnly'), icon: '🍽', desc: t('planner.cateringCost') },
+                  { id: 'both', label: t('planner.bothHallCatering'), icon: '✨', desc: t('planner.hallCost') + ' + ' + t('planner.cateringCost') }
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -337,8 +340,8 @@ export default function PlannerForm({
             {/* Number of guests */}
             <div className="form-field-group">
               <div className="field-header-row">
-                <label htmlFor="guests-slider" className="field-label-bold">Number of Guests</label>
-                <span className="field-highlight-text">{guests} guests</span>
+                <label htmlFor="guests-slider" className="field-label-bold">{t('planner.guestsCount')}</label>
+                <span className="field-highlight-text">{guests}</span>
               </div>
               <input
                 id="guests-slider"
@@ -377,21 +380,21 @@ export default function PlannerForm({
           {isHallNeeded && (
             <div className="planner-section-box section-conditional-fade">
               <div className="section-header-row">
-                <h2 className="planner-section-title">3. Function Hall Preferences</h2>
-                <span className="section-tag-badge">Hall details</span>
+                <h2 className="planner-section-title">3. {t('planner.hallCondition')}</h2>
+                <span className="section-tag-badge">{t('planner.hallOnly')}</span>
               </div>
 
               {/* Hall condition */}
               <div className="form-field-group">
-                <label className="field-label-bold">Hall Condition</label>
-                <div className="segmented-toggle-row" role="radiogroup" aria-label="Hall condition">
+                <label className="field-label-bold">{t('planner.hallCondition')}</label>
+                <div className="segmented-toggle-row" role="radiogroup" aria-label={t('planner.hallCondition')}>
                   <button
                     type="button"
                     className={`toggle-option-btn ${hallCondition === 'ac' ? 'is-active' : ''}`}
                     onClick={() => setHallCondition('ac')}
                     aria-pressed={hallCondition === 'ac'}
                   >
-                    ❄️ Air-Conditioned (AC)
+                    ❄️ {t('planner.ac')}
                   </button>
                   <button
                     type="button"
@@ -399,19 +402,19 @@ export default function PlannerForm({
                     onClick={() => setHallCondition('non-ac')}
                     aria-pressed={hallCondition === 'non-ac'}
                   >
-                    🌿 Non-AC (Natural Ventilation)
+                    🌿 {t('planner.nonAc')}
                   </button>
                 </div>
               </div>
 
               {/* Booking Duration */}
               <div className="form-field-group">
-                <label className="field-label-bold">Booking Duration</label>
-                <div className="segmented-toggle-row" role="radiogroup" aria-label="Booking duration">
+                <label className="field-label-bold">{t('planner.duration')}</label>
+                <div className="segmented-toggle-row" role="radiogroup" aria-label={t('planner.duration')}>
                   {[
-                    { id: 'half-day', label: 'Half Day (6 hours)' },
-                    { id: 'full-day', label: 'Full Day (24 hours)' },
-                    { id: 'multi-day', label: 'Multiple Days' }
+                    { id: 'half-day', label: t('planner.halfDay') },
+                    { id: 'full-day', label: t('planner.fullDay') },
+                    { id: 'multi-day', label: t('planner.multipleDays') }
                   ].map((dur) => (
                     <button
                       key={dur.id}
@@ -449,12 +452,12 @@ export default function PlannerForm({
 
               {/* Decoration Tier */}
               <div className="form-field-group">
-                <label className="field-label-bold">Decoration Style</label>
-                <div className="decor-cards-grid" role="radiogroup" aria-label="Decoration tier">
+                <label className="field-label-bold">{t('planner.decorLevel')}</label>
+                <div className="decor-cards-grid" role="radiogroup" aria-label={t('planner.decorLevel')}>
                   {[
-                    { id: 'low', title: 'Low', badge: 'Budget Friendly', desc: 'Simple floral backdrop, banana plant entrance & clean focus lights.' },
-                    { id: 'medium', title: 'Medium', badge: 'Most Popular', desc: 'Grand floral mandap stage, pathway pillars, warm LED ambient lighting.' },
-                    { id: 'high', title: 'High', badge: 'Luxury Extravaganza', desc: 'Thematic royal canopy, imported flowers, digital LED backdrop & chandeliers.' }
+                    { id: 'low', title: t('planner.decorLow'), badge: '', desc: '' },
+                    { id: 'medium', title: t('planner.decorMedium'), badge: '', desc: '' },
+                    { id: 'high', title: t('planner.decorHigh'), badge: '', desc: '' }
                   ].map((tier) => (
                     <button
                       key={tier.id}
@@ -481,18 +484,18 @@ export default function PlannerForm({
           {isCateringNeeded && (
             <div className="planner-section-box section-conditional-fade">
               <div className="section-header-row">
-                <h2 className="planner-section-title">4. Catering & Food Preferences</h2>
-                <span className="section-tag-badge">Dining details</span>
+                <h2 className="planner-section-title">4. {t('planner.cateringCost')}</h2>
+                <span className="section-tag-badge">{t('planner.cateringOnly')}</span>
               </div>
 
               {/* Serving Style */}
               <div className="form-field-group">
-                <label className="field-label-bold">Serving Style</label>
-                <div className="segmented-toggle-row" role="radiogroup" aria-label="Serving style">
+                <label className="field-label-bold">{t('planner.servingStyle')}</label>
+                <div className="segmented-toggle-row" role="radiogroup" aria-label={t('planner.servingStyle')}>
                   {[
-                    { id: 'banana-leaf', label: '🍃 Banana Leaf' },
-                    { id: 'buffet', label: '🍽 Buffet' },
-                    { id: 'table-service', label: '🧑‍🍳 Table Service' }
+                    { id: 'banana-leaf', label: `🍃 ${t('planner.bananaLeaf')}` },
+                    { id: 'buffet', label: `🍽 ${t('planner.buffet')}` },
+                    { id: 'table-service', label: `🧑‍🍳 ${t('planner.tableService')}` }
                   ].map((s) => (
                     <button
                       key={s.id}
@@ -509,13 +512,13 @@ export default function PlannerForm({
 
               {/* Food Category */}
               <div className="form-field-group">
-                <label className="field-label-bold">Food Category (Dish Variety)</label>
-                <div className="food-cat-grid" role="radiogroup" aria-label="Food category">
+                <label className="field-label-bold">{t('planner.foodCategory')}</label>
+                <div className="food-cat-grid" role="radiogroup" aria-label={t('planner.foodCategory')}>
                   {[
-                    { id: 'basic', title: 'Basic', dishes: '10–15 dishes', desc: 'Standard feast with rice, sambhar, rasam, 2 curries, sweet & curd.' },
-                    { id: 'standard', title: 'Standard', dishes: '15–20 dishes', desc: 'Popular royal feast with 2 sweets, starter, flavored rice, curries & ice cream.' },
-                    { id: 'premium', title: 'Premium', dishes: '20–30 dishes', desc: 'Multi-course banquet with welcome drinks, live counters & dessert stall.' },
-                    { id: 'luxury', title: 'Luxury', dishes: '30+ dishes', desc: 'Grand gourmet dining with international appetizers, chaat stalls & live sweets.' }
+                    { id: 'basic', title: t('planner.catBasic'), dishes: '10–15', desc: '' },
+                    { id: 'standard', title: t('planner.catStandard'), dishes: '15–20', desc: '' },
+                    { id: 'premium', title: t('planner.catPremium'), dishes: '20–30', desc: '' },
+                    { id: 'luxury', title: t('planner.catLuxury'), dishes: '30+', desc: '' }
                   ].map((cat) => (
                     <button
                       key={cat.id}
@@ -536,8 +539,8 @@ export default function PlannerForm({
 
               {/* Cuisine */}
               <div className="form-field-group">
-                <label className="field-label-bold">Cuisine</label>
-                <div className="segmented-toggle-row" role="radiogroup" aria-label="Cuisine">
+                <label className="field-label-bold">{t('planner.cuisine')}</label>
+                <div className="segmented-toggle-row" role="radiogroup" aria-label={t('planner.cuisine')}>
                   {[
                     { id: 'andhra', label: '🌶 Andhra' },
                     { id: 'south-indian', label: '🥥 South Indian' },
@@ -559,12 +562,12 @@ export default function PlannerForm({
 
               {/* Veg / Non-Veg */}
               <div className="form-field-group">
-                <label className="field-label-bold">Dietary Preference</label>
-                <div className="segmented-toggle-row" role="radiogroup" aria-label="Dietary preference">
+                <label className="field-label-bold">{t('planner.foodType')}</label>
+                <div className="segmented-toggle-row" role="radiogroup" aria-label={t('planner.foodType')}>
                   {[
-                    { id: 'veg', label: '🌱 Pure Veg' },
-                    { id: 'non-veg', label: '🍗 Non-Veg' },
-                    { id: 'both', label: '🥗 Both (Veg & Non-Veg)' }
+                    { id: 'veg', label: `🌱 ${t('planner.veg')}` },
+                    { id: 'non-veg', label: `🍗 ${t('planner.nonVeg')}` },
+                    { id: 'both', label: `🥗 ${t('planner.both')}` }
                   ].map((d) => (
                     <button
                       key={d.id}
@@ -616,14 +619,14 @@ export default function PlannerForm({
               className="planner-cancel-btn"
               onClick={onCancel}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
 
             <button
               type="submit"
               className="cta-primary planner-submit-btn"
             >
-              Make my plan ✨
+              {t('planner.submitBtn')} ✨
             </button>
           </div>
         </form>

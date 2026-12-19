@@ -1809,3 +1809,51 @@ export {
   migrateChatData
 };
 
+
+export function deleteUserAccountLocal(phone) {
+  if (!phone) return true;
+  const cleanPhone = String(phone).replace(/\D/g, '');
+  try {
+    const raw = storageGet('utsavora_users');
+    if (raw) {
+      const users = JSON.parse(raw).filter((u) => String(u.phone).replace(/\D/g, '') !== cleanPhone);
+      storageSet('utsavora_users', JSON.stringify(users));
+    }
+    storageRemove(`utsavora_bookings_${cleanPhone}`);
+    storageRemove('utsavora_saved_plan');
+    storageRemove('utsavora_current_user');
+    storageRemove('vedika_current_user');
+    storageRemove('utsavora_access_token');
+    storageRemove('utsavora_refresh_token');
+    storageRemove('vedika_access_token');
+    storageRemove('vedika_refresh_token');
+  } catch (err) {
+    console.warn('[store] deleteUserAccountLocal error:', err);
+  }
+  return true;
+}
+
+export function deleteVendorAccountLocal(username) {
+  if (!username) return true;
+  const cleanUser = String(username).trim().toLowerCase();
+  try {
+    const raw = storageGet('utsavora_vendors');
+    if (raw) {
+      const vendors = JSON.parse(raw).filter((v) => String(v.username || '').trim().toLowerCase() !== cleanUser);
+      storageSet('utsavora_vendors', JSON.stringify(vendors));
+    }
+    storageRemove(`utsavora_branches_${cleanUser}`);
+    storageRemove(`utsavora_works_${cleanUser}`);
+    storageRemove(`utsavora_vendor_bookings_${cleanUser}`);
+    storageRemove('utsavora_current_vendor');
+    storageRemove('vedika_current_vendor');
+    storageRemove('utsavora_access_token');
+    storageRemove('utsavora_refresh_token');
+    storageRemove('vedika_access_token');
+    storageRemove('vedika_refresh_token');
+    dispatchCatalogChanged();
+  } catch (err) {
+    console.warn('[store] deleteVendorAccountLocal error:', err);
+  }
+  return true;
+}

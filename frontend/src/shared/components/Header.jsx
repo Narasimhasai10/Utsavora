@@ -1,11 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import LocationPopover from './LocationPopover.jsx';
+import LanguageSwitcher from './LanguageSwitcher.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export default function Header({
   user,
   onLogout,
   onOpenLocationModal
 }) {
+  const { t } = useI18n();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(0);
 
@@ -29,10 +32,10 @@ export default function Header({
 
   // Menu items list
   const menuItems = [
-    { id: 'bookings', label: '📅 My bookings', href: '#/bookings' },
-    { id: 'details', label: '✏ Edit details', href: '#/details' },
-    { id: 'messages', label: '💬 Messages', href: '#/chat/h-kad-1' },
-    { id: 'logout', label: '↩ Log out', isLogout: true }
+    { id: 'bookings', label: `📅 ${t('nav.myBookings')}`, href: '#/bookings' },
+    { id: 'details', label: `✏ ${t('common.editDetails')}`, href: '#/details' },
+    { id: 'messages', label: `💬 ${t('nav.messages')}`, href: '#/chat/h-kad-1' },
+    { id: 'logout', label: `↩ ${t('common.logOut')}`, isLogout: true }
   ];
 
   // Close menu on outside click
@@ -116,14 +119,15 @@ export default function Header({
         <span>Utsavora</span>
       </a>
 
-      {/* RIGHT: (1) Location pill, (2) My bookings pill, (3) Profile picture */}
+      {/* RIGHT: (0) Language switcher, (1) Location pill, (2) My bookings pill, (3) Profile picture */}
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', position: 'relative' }}>
+        <LanguageSwitcher />
         {/* 1. Location Pill */}
         <button
           type="button"
           className="pill header-location-pill"
           onClick={onOpenLocationModal}
-          aria-label="Change city"
+          aria-label={t('nav.changeCity')}
           style={{
             border: '1px solid #FFE7B055',
             background: 'transparent',
@@ -147,7 +151,7 @@ export default function Header({
           type="button"
           className="pill header-bookings-pill"
           onClick={() => { window.location.hash = '#/bookings'; }}
-          aria-label="View bookings"
+          aria-label={t('nav.viewBookings')}
           style={{
             border: '1px solid #FFE7B055',
             background: 'transparent',
@@ -159,8 +163,8 @@ export default function Header({
             whiteSpace: 'nowrap'
           }}
         >
-          <span className="bookings-label-full">My bookings</span>
-          <span className="bookings-label-short" style={{ display: 'none' }}>📅 Bookings</span>
+          <span className="bookings-label-full">{t('nav.myBookings')}</span>
+          <span className="bookings-label-short" style={{ display: 'none' }}>📅 {t('nav.bookingsShort')}</span>
         </button>
 
         {/* 3. Round Profile Picture / Avatar */}

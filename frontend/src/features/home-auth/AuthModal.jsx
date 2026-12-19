@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import LocationSelector from '../../shared/components/LocationSelector.jsx';
 import TermsModal from './TermsModal.jsx';
+import { useI18n, mapKnownBackendError } from '../../i18n/index.js';
 import {
   authenticateUser,
   seedTestAccount,
@@ -13,6 +14,24 @@ import {
 } from '../../shared/data-service/index.js';
 import { verifyDocument, VERIFICATION_STATUSES } from '../../shared/utils/verify.js';
 
+const LAST_AUTH_ROLE_KEY = 'utsavora_last_auth_role';
+
+function readRememberedRole() {
+  try {
+    const saved = localStorage.getItem(LAST_AUTH_ROLE_KEY);
+    if (saved === 'user' || saved === 'vendor') return saved;
+  } catch {}
+  return null;
+}
+
+function saveRememberedRole(roleVal) {
+  try {
+    if (roleVal === 'user' || roleVal === 'vendor') {
+      localStorage.setItem(LAST_AUTH_ROLE_KEY, roleVal);
+    }
+  } catch {}
+}
+
 export default function AuthModal({
   isOpen = false,
   initialMode = 'signup', // 'signup' | 'login'
@@ -22,8 +41,13 @@ export default function AuthModal({
   onVendorLoginSuccess,
   onRequestLoader // triggers the full-screen diya loader
 }) {
+  const { t } = useI18n();
+  // Two-step flow: 1 = role picker, 2 = login/signup forms
+  const [authStep, setAuthStep] = useState(1);
+  const [rememberedRole, setRememberedRole] = useState(() => readRememberedRole());
+
   // Mode & Role
-  const [role, setRole] = useState(initialRole); // 'user' | 'vendor'
+  const [role, setRole] = useState(() => readRememberedRole() || initialRole); // 'user' | 'vendor'
   const [mode, setMode] = useState(initialMode); // 'signup' | 'login'
   const [isSuccess, setIsSuccess] = useState(false);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
@@ -88,13 +112,25 @@ export default function AuthModal({
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
+    if (!isOpen) return;
     seedTestAccount();
     seedTestVendor();
-    setRole(initialRole || 'user');
-    setMode(initialMode || 'signup');
+    const saved = readRememberedRole();
+    setRememberedRole(saved);
+    setRole(saved || initialRole || 'user');
+    setMode(initialMode || 'login');
+    setAuthStep(1);
     setIsSuccess(false);
     setErrors({});
   }, [initialMode, initialRole, isOpen]);
+
+  const handleSelectRole = (chosenRole) => {
+    saveRememberedRole(chosenRole);
+    setRememberedRole(chosenRole);
+    setRole(chosenRole);
+    setErrors({});
+    setAuthStep(2);
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -130,9 +166,9 @@ export default function AuthModal({
     if (/[0-9]/.test(pwd)) score++;
     if (/[^a-zA-Z0-9]/.test(pwd) || pwd.length >= 12) score++;
 
-    if (score <= 1) return { score: 1, label: 'Weak', color: 'var(--rose)', width: '30%' };
-    if (score === 2) return { score: 2, label: 'Fair', color: '#FFA62B', width: '60%' };
-    if (score >= 3) return { score: 3, label: 'Strong', color: 'var(--leaf)', width: '100%' };
+    if (score <= 1) return { score: 1, label: t('auth.strengthWeak'), color: 'var(--rose)', width: '30%' };
+    if (score === 2) return { score: 2, label: t('auth.strengthFair'), color: '#FFA62B', width: '60%' };
+    if (score >= 3) return { score: 3, label: t('auth.strengthStrong'), color: 'var(--leaf)', width: '100%' };
     return { score: 0, label: '', color: 'transparent', width: '0%' };
   };
 
@@ -146,23 +182,23 @@ export default function AuthModal({
     e.preventDefault();
     const newErrors = {};
 
-    if (!name.trim()) newErrors.name = 'Full name is required.';
+    if (!name.trim()) newErrors.name = t('auth.errNameRequired');
     const cleanPhone = phone.replace(/\D/g, '');
     if (!cleanPhone || cleanPhone.length !== 10 || !/^[6-9]/.test(cleanPhone)) {
-      newErrors.phone = 'Enter a valid 10-digit mobile number starting with 6-9.';
+      newErrors.phone = t('auth.errPhoneInvalid');
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = 'Enter a valid email address.';
+      newErrors.email = t('auth.errEmailInvalid');
     }
     const cleanUpi = upiId.trim();
     if (cleanUpi && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpi)) {
-      newErrors.upiId = 'Enter a valid UPI ID (e.g. name@okhdfcbank).';
+      newErrors.upiId = t('auth.errUpiInvalid');
     }
     if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-      newErrors.password = 'Must be at least 8 characters with a letter and a number.';
+      newErrors.password = t('auth.errPasswordRule');
     }
     if (password !== confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match.';
+      newErrors.confirmPassword = t('auth.errPasswordsMismatch');
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -194,11 +230,11 @@ export default function AuthModal({
     e.preventDefault();
     const cleanPhone = loginPhone.replace(/\D/g, '');
     if (!cleanPhone || cleanPhone.length !== 10) {
-      setErrors({ loginPhone: 'Enter a valid 10-digit mobile number.' });
+      setErrors({ loginPhone: t('auth.errPhoneLogin') });
       return;
     }
     if (!loginPassword) {
-      setErrors({ loginPassword: 'Password is required.' });
+      setErrors({ loginPassword: t('auth.errPasswordRequired') });
       return;
     }
 
@@ -207,7 +243,7 @@ export default function AuthModal({
       if (onLoginSuccess) onLoginSuccess(res.user);
       onClose();
     } else {
-      setErrors({ loginGeneral: 'Mobile number or password is incorrect.' });
+      setErrors({ loginGeneral: t('auth.errLoginFailed') });
     }
   };
 
@@ -217,11 +253,11 @@ export default function AuthModal({
   const handleVendorLoginSubmit = async (e) => {
     e.preventDefault();
     if (!vendorLoginUsername.trim()) {
-      setErrors({ vendorLoginUsername: 'Username is required.' });
+      setErrors({ vendorLoginUsername: t('auth.errVendorUsernameRequired') });
       return;
     }
     if (!vendorLoginPassword) {
-      setErrors({ vendorLoginPassword: 'Password is required.' });
+      setErrors({ vendorLoginPassword: t('auth.errPasswordRequired') });
       return;
     }
 
@@ -233,7 +269,7 @@ export default function AuthModal({
       else if (onLoginSuccess) onLoginSuccess(targetVendor);
       onClose();
     } else {
-      setErrors({ vendorLoginGeneral: 'Username or password is incorrect.' });
+      setErrors({ vendorLoginGeneral: t('auth.errVendorLoginFailed') });
     }
   };
 
@@ -250,23 +286,23 @@ export default function AuthModal({
 
     if (vendorStep === 2) {
       if ((owns === 'hall' || owns === 'both') && !businessNameHall.trim()) {
-        newErrors.businessNameHall = 'Name of the function hall is required.';
+        newErrors.businessNameHall = t('auth.errHallNameRequired');
       }
       if ((owns === 'catering' || owns === 'both') && !businessNameCatering.trim()) {
-        newErrors.businessNameCatering = 'Name of the catering service is required.';
+        newErrors.businessNameCatering = t('auth.errCateringNameRequired');
       }
       if (!vendorName.trim()) {
-        newErrors.vendorName = 'Your name is required.';
+        newErrors.vendorName = t('auth.errOwnerNameRequired');
       }
       const cleanPhone = vendorPhone.replace(/\D/g, '');
       if (!cleanPhone || cleanPhone.length !== 10 || !/^[6-9]/.test(cleanPhone)) {
-        newErrors.vendorPhone = 'Enter a valid 10-digit mobile number starting with 6-9.';
+        newErrors.vendorPhone = t('auth.errPhoneInvalid');
       }
       const cleanVendorUpi = vendorUpiId.trim();
       if (!cleanVendorUpi) {
-        newErrors.vendorUpiId = 'Business UPI ID is required for direct payments.';
+        newErrors.vendorUpiId = t('auth.errVendorUpiRequired');
       } else if (!/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanVendorUpi)) {
-        newErrors.vendorUpiId = 'Enter a valid UPI ID (e.g. business@okaxis).';
+        newErrors.vendorUpiId = t('auth.errVendorUpiInvalid');
       }
 
       if (Object.keys(newErrors).length > 0) {
@@ -281,18 +317,18 @@ export default function AuthModal({
     if (vendorStep === 3) {
       if (owns === 'hall' || owns === 'both') {
         if (!tradeLicenceNumber.trim()) {
-          newErrors.tradeLicenceNumber = 'Trade licence number is required.';
+          newErrors.tradeLicenceNumber = t('auth.errTradeNumberRequired');
         }
         if (!tradeLicenceFile) {
-          newErrors.tradeLicenceFile = 'Please upload your trade licence document.';
+          newErrors.tradeLicenceFile = t('auth.errTradeFileRequired');
         }
       }
       if (owns === 'catering' || owns === 'both') {
         if (!fssaiNumber.trim()) {
-          newErrors.fssaiNumber = 'FSSAI licence number is required.';
+          newErrors.fssaiNumber = t('auth.errFssaiNumberRequired');
         }
         if (!fssaiFile) {
-          newErrors.fssaiFile = 'Please upload your FSSAI certificate.';
+          newErrors.fssaiFile = t('auth.errFssaiFileRequired');
         }
       }
 
@@ -311,7 +347,7 @@ export default function AuthModal({
       const tradeOk = !tradeVerdict || tradeVerdict.status !== VERIFICATION_STATUSES.REJECTED;
       const fssaiOk = !fssaiVerdict || fssaiVerdict.status !== VERIFICATION_STATUSES.REJECTED;
       if (!tradeOk || !fssaiOk) {
-        setErrors({ verification: 'Please fix or re-upload rejected documents before proceeding.' });
+        setErrors({ verification: t('auth.errDocsRejected') });
         return;
       }
       setErrors({});
@@ -321,7 +357,7 @@ export default function AuthModal({
 
     if (vendorStep === 5) {
       if (!termsAccepted) {
-        setErrors({ terms: 'You must accept the Terms and Conditions to proceed.' });
+        setErrors({ terms: t('auth.errTermsRequired') });
         return;
       }
       setErrors({});
@@ -388,16 +424,16 @@ export default function AuthModal({
     const cleanUser = vendorUsername.trim().toLowerCase();
     const userTaken = await isUsernameTaken(cleanUser);
     if (!cleanUser || cleanUser.length < 3 || cleanUser.length > 20 || !/^[a-zA-Z0-9_]+$/.test(cleanUser)) {
-      newErrors.vendorUsername = 'Username must be 3-20 characters (letters, numbers, underscore).';
+      newErrors.vendorUsername = t('auth.errUsernameRule');
     } else if (userTaken) {
-      newErrors.vendorUsername = 'This username is already taken. Please choose another.';
+      newErrors.vendorUsername = t('auth.errUsernameTaken');
     }
 
     if (vendorPassword.length < 8 || !/[a-zA-Z]/.test(vendorPassword) || !/[0-9]/.test(vendorPassword)) {
-      newErrors.vendorPassword = 'Password must be at least 8 characters with a letter and a number.';
+      newErrors.vendorPassword = t('auth.errPasswordRule');
     }
     if (vendorPassword !== vendorConfirmPassword) {
-      newErrors.vendorConfirmPassword = 'Passwords do not match.';
+      newErrors.vendorConfirmPassword = t('auth.errPasswordsMismatch');
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -444,52 +480,60 @@ export default function AuthModal({
           type="button"
           className="modal-close-btn"
           onClick={onClose}
-          aria-label="Close dialog"
+          aria-label={t('common.closeDialog')}
         >
           &times;
         </button>
 
         {!isSuccess ? (
+          authStep === 1 ? (
+            /* STEP 1: Choose Role (User or Vendor) */
+            <div className="auth-step-role">
+              <h2 className="auth-step-title">{t('auth.stepTitle')}</h2>
+              <p className="auth-step-sub">{t('auth.stepSub')}</p>
+
+              <div className="auth-role-cards-grid">
+                <button
+                  type="button"
+                  className={`auth-role-square-card ${rememberedRole === 'user' ? 'is-remembered' : ''}`}
+                  onClick={() => handleSelectRole('user')}
+                  aria-label={t('auth.userCardAria')}
+                >
+                  {rememberedRole === 'user' && (
+                    <span className="auth-role-recent-badge">{t('common.lastUsed')}</span>
+                  )}
+                  <span className="auth-role-card-icon" aria-hidden="true">🎉</span>
+                  <span className="auth-role-card-heading">{t('auth.userCardTitle')}</span>
+                  <span className="auth-role-card-desc">{t('auth.userCardDesc')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`auth-role-square-card ${rememberedRole === 'vendor' ? 'is-remembered' : ''}`}
+                  onClick={() => handleSelectRole('vendor')}
+                  aria-label={t('auth.vendorCardAria')}
+                >
+                  {rememberedRole === 'vendor' && (
+                    <span className="auth-role-recent-badge">{t('common.lastUsed')}</span>
+                  )}
+                  <span className="auth-role-card-icon" aria-hidden="true">🏛</span>
+                  <span className="auth-role-card-heading">{t('auth.vendorCardTitle')}</span>
+                  <span className="auth-role-card-desc">{t('auth.vendorCardDesc')}</span>
+                </button>
+              </div>
+            </div>
+          ) : (
           <>
-            {/* 1. TOP ROLE SWITCH: User vs Vendor */}
-            <div
-              className="auth-role-switch"
-              style={{
-                display: 'flex',
-                background: 'color-mix(in srgb, var(--card) 85%, var(--ink))',
-                border: '1.5px solid var(--line)',
-                borderRadius: '99px',
-                padding: '4px',
-                marginBottom: '18px'
-              }}
-            >
+            {/* Role chip returning to Step 1 without clearing typed inputs */}
+            <div className="auth-role-chip-row">
               <button
                 type="button"
-                className={`auth-role-btn ${role === 'user' ? 'is-active' : ''}`}
-                onClick={() => { setRole('user'); setErrors({}); }}
-                style={{
-                  flex: 1,
-                  padding: '8px 16px',
-                  borderRadius: '99px',
-                  cursor: 'pointer',
-                  fontSize: '0.92rem'
-                }}
+                className="auth-role-chip-btn"
+                onClick={() => { setAuthStep(1); setErrors({}); }}
+                aria-label={t('auth.changeRoleAria')}
               >
-                👤 User
-              </button>
-              <button
-                type="button"
-                className={`auth-role-btn ${role === 'vendor' ? 'is-active' : ''}`}
-                onClick={() => { setRole('vendor'); setErrors({}); }}
-                style={{
-                  flex: 1,
-                  padding: '8px 16px',
-                  borderRadius: '99px',
-                  cursor: 'pointer',
-                  fontSize: '0.92rem'
-                }}
-              >
-                🏛 Vendor
+                <span>{role === 'vendor' ? t('auth.roleVendor') : t('auth.roleUser')} &#9662;</span>
+                <span className="auth-role-chip-change">{t('common.change')}</span>
               </button>
             </div>
 
@@ -519,7 +563,7 @@ export default function AuthModal({
                   cursor: 'pointer'
                 }}
               >
-                Log in
+                {t('auth.tabLogin')}
               </button>
               <button
                 type="button"
@@ -534,7 +578,7 @@ export default function AuthModal({
                   cursor: 'pointer'
                 }}
               >
-                Sign up free
+                {t('auth.tabSignup')}
               </button>
             </div>
 
@@ -544,11 +588,11 @@ export default function AuthModal({
             {role === 'user' && mode === 'signup' && (
               <form onSubmit={handleUserSignUpSubmit} noValidate>
                 <div className="form-group">
-                  <label className="field-label">Full name</label>
+                  <label className="field-label">{t('auth.fullName')}</label>
                   <input
                     type="text"
                     className={`vedika-input ${errors.name ? 'has-error' : ''}`}
-                    placeholder="Your name"
+                    placeholder={t('auth.fullNamePlaceholder')}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
@@ -556,14 +600,14 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Mobile number</label>
+                  <label className="field-label">{t('auth.mobileNumber')}</label>
                   <div className={`phone-input-wrap ${errors.phone ? 'has-error' : ''}`}>
                     <span className="phone-prefix-chip">🇮🇳 +91</span>
                     <input
                       type="tel"
                       maxLength={10}
                       className="vedika-input"
-                      placeholder="Mobile number"
+                      placeholder={t('auth.mobilePlaceholder')}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                     />
@@ -572,11 +616,11 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Email address</label>
+                  <label className="field-label">{t('auth.emailAddress')}</label>
                   <input
                     type="email"
                     className={`vedika-input ${errors.email ? 'has-error' : ''}`}
-                    placeholder="name@example.com"
+                    placeholder={t('auth.emailPlaceholder')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
@@ -584,16 +628,16 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Your location</label>
+                  <label className="field-label">{t('auth.yourLocation')}</label>
                   <LocationSelector value={location} onChange={setLocation} compact={true} />
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">UPI ID (Optional)</label>
+                  <label className="field-label">{t('auth.upiOptional')}</label>
                   <input
                     type="text"
                     className={`vedika-input ${errors.upiId ? 'has-error' : ''}`}
-                    placeholder="e.g. name@okhdfcbank"
+                    placeholder={t('auth.upiPlaceholder')}
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                   />
@@ -601,12 +645,12 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Create password</label>
+                  <label className="field-label">{t('auth.createPassword')}</label>
                   <div className="input-container">
                     <input
                       type={showPassword ? 'text' : 'password'}
                       className={`vedika-input ${errors.password ? 'has-error' : ''}`}
-                      placeholder="Min 8 characters (letters & numbers)"
+                      placeholder={t('auth.passwordPlaceholder')}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
@@ -623,12 +667,12 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Confirm password</label>
+                  <label className="field-label">{t('auth.confirmPassword')}</label>
                   <div className="input-container">
                     <input
                       type={showConfirmPassword ? 'text' : 'password'}
                       className={`vedika-input ${errors.confirmPassword ? 'has-error' : ''}`}
-                      placeholder="Re-enter password"
+                      placeholder={t('auth.reenterPassword')}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                     />
@@ -640,7 +684,7 @@ export default function AuthModal({
                 </div>
 
                 <button type="submit" className="cta" style={{ width: '100%', marginTop: '10px' }}>
-                  Create account
+                  {t('auth.createAccountBtn')}
                 </button>
               </form>
             )}
@@ -650,7 +694,7 @@ export default function AuthModal({
                 {errors.loginGeneral && <div className="field-error general-alert">{errors.loginGeneral}</div>}
 
                 <div className="form-group">
-                  <label className="field-label">Mobile number</label>
+                  <label className="field-label">{t('auth.mobileNumber')}</label>
                   <div className={`phone-input-wrap ${errors.loginPhone ? 'has-error' : ''}`}>
                     <span className="phone-prefix-chip">🇮🇳 +91</span>
                     <input
@@ -658,7 +702,7 @@ export default function AuthModal({
                       type="tel"
                       maxLength={10}
                       className="vedika-input"
-                      placeholder="Mobile number"
+                      placeholder={t('auth.mobilePlaceholder')}
                       value={loginPhone}
                       onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, ''))}
                     />
@@ -667,13 +711,13 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Password</label>
+                  <label className="field-label">{t('auth.password')}</label>
                   <div className="input-container">
                     <input
                       id="login-modal-password"
                       type={showLoginPassword ? 'text' : 'password'}
                       className={`vedika-input ${errors.loginPassword ? 'has-error' : ''}`}
-                      placeholder="Your password"
+                      placeholder={t('auth.yourPassword')}
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                     />
@@ -685,7 +729,7 @@ export default function AuthModal({
                 </div>
 
                 <button type="submit" className="cta" style={{ width: '100%', marginTop: '10px' }}>
-                  Log in
+                  {t('auth.logInBtn')}
                 </button>
               </form>
             )}
@@ -698,12 +742,12 @@ export default function AuthModal({
                 {errors.vendorLoginGeneral && <div className="field-error general-alert">{errors.vendorLoginGeneral}</div>}
 
                 <div className="form-group">
-                  <label className="field-label">Vendor Username</label>
+                  <label className="field-label">{t('auth.vendorUsername')}</label>
                   <input
                     id="vendor-login-username"
                     type="text"
                     className={`vedika-input ${errors.vendorLoginUsername ? 'has-error' : ''}`}
-                    placeholder="e.g. sai_halls"
+                    placeholder={t('auth.vendorUsernamePlaceholder')}
                     value={vendorLoginUsername}
                     onChange={(e) => setVendorLoginUsername(e.target.value)}
                   />
@@ -711,13 +755,13 @@ export default function AuthModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="field-label">Password</label>
+                  <label className="field-label">{t('auth.password')}</label>
                   <div className="input-container">
                     <input
                       id="vendor-login-password"
                       type={showVendorLoginPassword ? 'text' : 'password'}
                       className={`vedika-input ${errors.vendorLoginPassword ? 'has-error' : ''}`}
-                      placeholder="Your password (e.g. Utsavora@123)"
+                      placeholder={t('auth.vendorPasswordPlaceholder')}
                       value={vendorLoginPassword}
                       onChange={(e) => setVendorLoginPassword(e.target.value)}
                     />
@@ -734,17 +778,17 @@ export default function AuthModal({
                     onClick={() => setForgotDemoMsg(true)}
                     style={{ background: 'none', border: 0, color: 'var(--muted)', fontSize: '0.8rem', cursor: 'pointer', textDecoration: 'underline' }}
                   >
-                    Forgot password?
+                    {t('auth.forgotPassword')}
                   </button>
                   {forgotDemoMsg && (
                     <div style={{ fontSize: '0.75rem', color: 'var(--leaf)', marginTop: '4px' }}>
-                      Demo: Default test vendor is <b>sai_halls</b> / <b>Utsavora@123</b>
+                      {t('auth.forgotDemoHint')} <b>sai_halls</b> / <b>Utsavora@123</b>
                     </div>
                   )}
                 </div>
 
                 <button type="submit" className="cta" style={{ width: '100%', marginTop: '6px' }}>
-                  Log in
+                  {t('auth.logInBtn')}
                 </button>
               </form>
             )}
@@ -757,14 +801,14 @@ export default function AuthModal({
                 {/* Gold Progress Bar */}
                 <div style={{ marginBottom: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '4px' }}>
-                    <span>Step {vendorStep} of 6</span>
+                    <span>{t('auth.stepOf6', { step: vendorStep })}</span>
                     <span>
-                      {vendorStep === 1 && 'Business Type'}
-                      {vendorStep === 2 && 'Business Details'}
-                      {vendorStep === 3 && 'Upload Documents'}
-                      {vendorStep === 4 && 'AI Verification'}
-                      {vendorStep === 5 && 'Terms & Conditions'}
-                      {vendorStep === 6 && 'Set Login'}
+                      {vendorStep === 1 && t('auth.vStep1')}
+                      {vendorStep === 2 && t('auth.vStep2')}
+                      {vendorStep === 3 && t('auth.vStep3')}
+                      {vendorStep === 4 && t('auth.vStep4')}
+                      {vendorStep === 5 && t('auth.vStep5')}
+                      {vendorStep === 6 && t('auth.vStep6')}
                     </span>
                   </div>
                   <div style={{ width: '100%', height: '6px', background: 'var(--line)', borderRadius: '99px', overflow: 'hidden' }}>
@@ -776,17 +820,17 @@ export default function AuthModal({
                 {vendorStep === 1 && (
                   <div>
                     <h3 style={{ fontFamily: 'Yatra One', fontSize: '1.25rem', color: 'var(--text)', marginBottom: '6px' }}>
-                      What do you own?
+                      {t('auth.whatDoYouOwn')}
                     </h3>
                     <p style={{ fontSize: '0.86rem', color: 'var(--muted)', marginBottom: '16px' }}>
-                      Choose the celebration services you provide on Utsavora.
+                      {t('auth.whatDoYouOwnSub')}
                     </p>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       {[
-                        { id: 'hall', label: '🏛 Function hall', sub: 'Convention centers, mandapams, banquet halls' },
-                        { id: 'catering', label: '🍽 Catering', sub: 'Traditional banana leaf, buffet & live counters' },
-                        { id: 'both', label: '🏛🍽 Both', sub: 'Provide both venue and gourmet food services' }
+                        { id: 'hall', label: t('auth.ownHall'), sub: t('auth.ownHallSub') },
+                        { id: 'catering', label: t('auth.ownCatering'), sub: t('auth.ownCateringSub') },
+                        { id: 'both', label: t('auth.ownBoth'), sub: t('auth.ownBothSub') }
                       ].map(card => (
                         <div
                           key={card.id}
@@ -1284,17 +1328,18 @@ export default function AuthModal({
               </div>
             )}
           </>
+          )
         ) : (
           /* ================= SUCCESS PANEL ================= */
           <div style={{ textAlign: 'center', padding: '16px 0' }}>
             <div style={{ fontSize: '3.2rem', marginBottom: '12px' }}>🎉</div>
             <h2 style={{ fontFamily: 'Yatra One', fontSize: '1.6rem', color: 'var(--text)', marginBottom: '8px' }}>
-              Welcome, {vendorName || name}!
+              {t('auth.welcomeTitle', { name: vendorName || name })}
             </h2>
             <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginBottom: '20px', lineHeight: '1.5' }}>
-              Your vendor partner account has been created.
-              {tradeVerdict && <div>Trade Licence: <b>{tradeVerdict.status}</b></div>}
-              {fssaiVerdict && <div>FSSAI: <b>{fssaiVerdict.status}</b></div>}
+              {t('auth.vendorCreatedSub')}
+              {tradeVerdict && <div>{t('auth.tradeLicence')}: <b>{tradeVerdict.status}</b></div>}
+              {fssaiVerdict && <div>{t('auth.fssaiCertificate')}: <b>{fssaiVerdict.status}</b></div>}
             </p>
 
             <button
@@ -1306,7 +1351,7 @@ export default function AuthModal({
               }}
               style={{ width: '100%', justifyContent: 'center' }}
             >
-              Go to my dashboard →
+              {t('auth.goToDashboard')}
             </button>
           </div>
         )}

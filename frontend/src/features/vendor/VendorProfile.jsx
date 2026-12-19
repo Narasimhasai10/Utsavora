@@ -5,12 +5,17 @@ import {
   updateVendorProfile,
   changeVendorPassword,
   vendorLogout,
-  isUsernameTaken
+  isUsernameTaken,
+  deleteVendorAccount
 } from '../../shared/data-service/index.js';
 import { compressImage, savePhoto } from '../../shared/utils/photos.js';
+import DeleteAccountModal from '../../shared/components/DeleteAccountModal.jsx';
+import { useI18n } from '../../i18n/index.js';
 
-export default function VendorProfile({ vendor, onVendorUpdated, onLogout }) {
+export default function VendorProfile({ vendor, onVendorUpdated, onLogout, onAccountDeleted }) {
+  const { t } = useI18n();
   const [isEditing, setIsEditing] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
   // Profile fields state
@@ -204,10 +209,10 @@ export default function VendorProfile({ vendor, onVendorUpdated, onLogout }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div>
           <h1 style={{ fontFamily: 'Yatra One, serif', fontSize: '28px', color: '#f8ebd8', margin: '0 0 6px' }}>
-            Vendor Profile & Settings
+            {t('vendorProfile.title')}
           </h1>
           <p style={{ color: 'var(--muted)', margin: 0, fontSize: '15px' }}>
-            Manage your registered business credentials, contact info, security and verification badges.
+            {t('vendorProfile.subtitle')}
           </p>
         </div>
 
@@ -692,8 +697,8 @@ export default function VendorProfile({ vendor, onVendorUpdated, onLogout }) {
         </form>
       </div>
 
-      {/* Logout Action */}
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
+      {/* Logout & Delete Account Actions */}
+      <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => {
@@ -713,9 +718,40 @@ export default function VendorProfile({ vendor, onVendorUpdated, onLogout }) {
             cursor: 'pointer'
           }}
         >
-          ↩ Log out of Vendor account
+          ↩ {t('vendorProfile.logOutVendor').replace(/^↩\s*/, '')}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDeleteModalOpen(true)}
+          className="vedika-btn"
+          style={{
+            background: 'rgba(181, 23, 59, 0.14)',
+            color: '#f8ebd8',
+            border: '1px solid var(--rose)',
+            padding: '10px 28px',
+            borderRadius: '999px',
+            fontWeight: 600,
+            fontSize: '14px',
+            cursor: 'pointer'
+          }}
+        >
+          {t('common.deleteAccount')}
         </button>
       </div>
+
+      <DeleteAccountModal
+        isOpen={deleteModalOpen}
+        accountLabel="your vendor account"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={async () => {
+          const res = await deleteVendorAccount(vendor?.username);
+          if (!res.success) return res;
+          setDeleteModalOpen(false);
+          if (onAccountDeleted) onAccountDeleted();
+          return { success: true };
+        }}
+      />
     </div>
   );
 }

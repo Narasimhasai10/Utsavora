@@ -257,6 +257,85 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
     Dmin = Math.round(baseDecor * decorDaysMult);
   }
 
+  const actualLang = (input.lang === 'te' || input.lang === 'hi') ? input.lang : 'en';
+  const catLabels = {
+    en: { basic: 'Basic', standard: 'Standard', premium: 'Premium', luxury: 'Luxury' },
+    te: { basic: 'బేసిక్', standard: 'స్టాండర్డ్', premium: 'ప్రీమియం', luxury: 'లగ్జరీ' },
+    hi: { basic: 'बेसिक', standard: 'स्टैंडर्ड', premium: 'प्रीमियम', luxury: 'लक्ज़री' },
+  };
+  const typeLabels = {
+    en: { veg: 'Veg', nonveg: 'Non-Veg', both: 'Both' },
+    te: { veg: 'వెజ్', nonveg: 'నాన్-వెజ్', both: 'రెండూ' },
+    hi: { veg: 'वेज', nonveg: 'नॉन-वेज', both: 'दोनों' },
+  };
+  const pkgLabels = {
+    en: { budget: 'Budget-friendly', balanced: 'Balanced', premium: 'Premium' },
+    te: { budget: 'బడ్జెట్-ఫ్రెండ్లీ', balanced: 'సమతుల్య ప్యాకేజీ', premium: 'ప్రీమియం' },
+    hi: { budget: 'बजट-अनुकूल', balanced: 'संतुलित', premium: 'प्रीमियम' },
+  };
+  const decorLabels = {
+    en: { low: 'Low', medium: 'Medium', high: 'High' },
+    te: { low: 'సాధారణ', medium: 'మధ్యస్థ', high: 'గ్రాండ్' },
+    hi: { low: 'साधारण', medium: 'मध्यम', high: 'ग्रैंड' },
+  };
+  const plannerText = {
+    en: {
+      nonAcSave: (s) => `Non-AC saves ${s}`,
+      lowerFoodSave: (s) => `A lower food category saves ${s}`,
+      reduceGuests: (g) => `Your budget supports up to ${g} guests`,
+      upgradeFood: (c, t, p, nc, minP, maxP) => `Your food budget reaches the top of ${c} ${t} (₹${p} per plate). ${nc} ${t} would cost ₹${minP}-${maxP} per plate, if you want to upgrade by reducing the hall or decoration budget.`,
+      hallFit: (cap, g, r) => `Capacity ${cap} fits ${g} guests, rating ${r}.`,
+      hallLow: (cap, g) => `Capacity ${cap} is below ${g} guests.`,
+      caterReason: (r) => `Chosen for rating ${r}, and it fits your catering budget.`,
+      baseWord: 'Base',
+      acWord: 'AC 1.30',
+      nonAcWord: 'Non-AC 1.00',
+      halfDayWord: 'Half day 0.60',
+      fullDayWord: 'Full day 1.00',
+      daysWord: (d, m) => `${d} days (${m})`,
+      hallRange: (g, min, max) => `Halls that fit ${g} guests: ${min} to ${max}`,
+      decorPkg: (lvl, d) => `${lvl} Decoration package${d > 1 ? ` (${d} days)` : ''}`,
+      plateRange: (min, max, g, cmin, cmax) => `Plate rate: ₹${min}–₹${max} per plate (${g} guests ≈ ${cmin}–${cmax})`,
+    },
+    te: {
+      nonAcSave: (s) => `నాన్-ఏసీ ఎంచుకుంటే ${s} ఆదా అవుతుంది`,
+      lowerFoodSave: (s) => `తక్కువ భోజన విభాగం ఎంచుకుంటే ${s} ఆదా అవుతుంది`,
+      reduceGuests: (g) => `మీ బడ్జెట్ గరిష్టంగా ${g} మంది అతిథులకు సరిపోతుంది`,
+      upgradeFood: (c, t, p, nc, minP, maxP) => `మీ భోజన బడ్జెట్ ${c} ${t} గరిష్ట స్థాయికి (ప్లేట్‌కు ₹${p}) చేరింది. హాల్ లేదా డెకరేషన్ బడ్జెట్ తగ్గించి అప్‌గ్రేడ్ చేస్తే ${nc} ${t} ప్లేట్‌కు ₹${minP}-${maxP} అవుతుంది.`,
+      hallFit: (cap, g, r) => `${cap} సామర్థ్యం ${g} మంది అతిథులకు సరిపోతుంది, రేటింగ్ ${r}.`,
+      hallLow: (cap, g) => `${cap} సామర్థ్యం ${g} మంది అతిథుల కంటే తక్కువ.`,
+      caterReason: (r) => `రేటింగ్ ${r} మరియు మీ కేటరింగ్ బడ్జెట్‌కు సరిపోతున్నందున ఎంపిక చేయబడింది.`,
+      baseWord: 'మూల ధర',
+      acWord: 'ఏసీ 1.30',
+      nonAcWord: 'నాన్-ఏసీ 1.00',
+      halfDayWord: 'సగం రోజు 0.60',
+      fullDayWord: 'పూర్తి రోజు 1.00',
+      daysWord: (d, m) => `${d} రోజులు (${m})`,
+      hallRange: (g, min, max) => `${g} మంది అతిథులకు సరిపోయే హాల్స్: ${min} నుండి ${max}`,
+      decorPkg: (lvl, d) => `${lvl} డెకరేషన్ ప్యాకేజీ${d > 1 ? ` (${d} రోజులు)` : ''}`,
+      plateRange: (min, max, g, cmin, cmax) => `ప్లేట్ ధర: ₹${min}–₹${max} (${g} మంది ≈ ${cmin}–${cmax})`,
+    },
+    hi: {
+      nonAcSave: (s) => `नॉन-एसी चुनने पर ${s} की बचत होगी`,
+      lowerFoodSave: (s) => `कम कीमत की फ़ूड श्रेणी चुनने पर ${s} की बचत होगी`,
+      reduceGuests: (g) => `आपका बजट अधिकतम ${g} मेहमानों के लिए पर्याप्त है`,
+      upgradeFood: (c, t, p, nc, minP, maxP) => `आपका भोजन बजट ${c} ${t} की ऊपरी सीमा (₹${p} प्रति प्लेट) तक पहुँच गया है। हॉल या सजावट बजट कम करके अपग्रेड करने पर ${nc} ${t} ₹${minP}-${maxP} प्रति प्लेट होगी।`,
+      hallFit: (cap, g, r) => `${cap} क्षमता ${g} मेहमानों के लिए उपयुक्त है, रेटिंग ${r}।`,
+      hallLow: (cap, g) => `${cap} क्षमता ${g} मेहमानों से कम है।`,
+      caterReason: (r) => `रेटिंग ${r} और आपके कैटरिंग बजट के अनुकूल होने के कारण चुना गया।`,
+      baseWord: 'आधार मूल्य',
+      acWord: 'एसी 1.30',
+      nonAcWord: 'नॉन-एसी 1.00',
+      halfDayWord: 'आधा दिन 0.60',
+      fullDayWord: 'पूरा दिन 1.00',
+      daysWord: (d, m) => `${d} दिन (${m})`,
+      hallRange: (g, min, max) => `${g} मेहमानों के लिए उपयुक्त हॉल: ${min} से ${max}`,
+      decorPkg: (lvl, d) => `${lvl} डेकोरेशन पैकेज${d > 1 ? ` (${d} दिन)` : ''}`,
+      plateRange: (min, max, g, cmin, cmax) => `प्लेट दर: ₹${min}–₹${max} प्रति प्लेट (${g} मेहमान ≈ ${cmin}–${cmax})`,
+    },
+  };
+  const pt = plannerText[actualLang];
+
   // 4. Feasibility Check
   const minRequired = (hasCatering ? Cmin : 0) + (hasHall ? (Hmin + Dmin) : 0);
   const isTooLow = usableBudget < minRequired;
@@ -268,7 +347,7 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
       const savings = Hmin - nonAcHmin;
       concreteFixes.push({
         type: 'switch_non_ac',
-        text: `Non-AC saves ${formatINR(savings)}`,
+        text: pt.nonAcSave(formatINR(savings)),
         action: { hallCondition: 'non-ac', acMode: 'non_ac' }
       });
     }
@@ -278,7 +357,7 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
       const savings = Cmin - basicCmin;
       concreteFixes.push({
         type: 'lower_food_category',
-        text: `A lower food category saves ${formatINR(savings)}`,
+        text: pt.lowerFoodSave(formatINR(savings)),
         action: { foodCategory: 'basic' }
       });
     }
@@ -286,7 +365,7 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
     const maxSupportedGuests = Math.max(10, Math.floor(usableBudget / (perGuestCost || 1)));
     concreteFixes.push({
       type: 'reduce_guests',
-      text: `Your budget supports up to ${maxSupportedGuests} guests`,
+      text: pt.reduceGuests(maxSupportedGuests),
       action: { guests: maxSupportedGuests }
     });
   }
@@ -378,16 +457,17 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
   if (hasCatering) {
     const cats = ['basic', 'standard', 'premium', 'luxury'];
     const currentIdx = cats.indexOf(foodCategory.toLowerCase());
-    const capCat = foodCategory.charAt(0).toUpperCase() + foodCategory.slice(1).toLowerCase();
-    const capType = foodType === 'non-veg' || foodType === 'nonveg' ? 'Non-Veg' : (foodType === 'veg' ? 'Veg' : 'Both');
+    const capCat = catLabels[actualLang][foodCategory.toLowerCase()] || (foodCategory.charAt(0).toUpperCase() + foodCategory.slice(1).toLowerCase());
+    const typeKeyNorm = foodType === 'non-veg' || foodType === 'nonveg' ? 'nonveg' : (foodType === 'veg' ? 'veg' : 'both');
+    const capType = typeLabels[actualLang][typeKeyNorm];
 
     if (currentIdx >= 0 && currentIdx < cats.length - 1) {
       const nextCat = cats[currentIdx + 1];
-      const nextCapCat = nextCat.charAt(0).toUpperCase() + nextCat.slice(1).toLowerCase();
+      const nextCapCat = catLabels[actualLang][nextCat] || (nextCat.charAt(0).toUpperCase() + nextCat.slice(1).toLowerCase());
       const nextRange = calculatePlateRange(nextCat, foodType, actualNonVegPct, servingStyle, cuisine, cityMult, config);
       suggestions.push({
         type: 'upgrade_food',
-        text: `Your food budget reaches the top of ${capCat} ${capType} (₹${targetPlate} per plate). ${nextCapCat} ${capType} would cost ₹${nextRange.minPlate}-${nextRange.maxPlate} per plate, if you want to upgrade by reducing the hall or decoration budget.`,
+        text: pt.upgradeFood(capCat, capType, targetPlate, nextCapCat, nextRange.minPlate, nextRange.maxPlate),
         nextCategory: nextCat
       });
     }
@@ -413,8 +493,8 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
       score,
       fitsPlan: fitsCap && fitsBudget,
       pickReason: fitsCap
-        ? `Capacity ${hallCap} fits ${actualGuests} guests, rating ${h.rating || 4.5}.`
-        : `Capacity ${hallCap} is below ${actualGuests} guests.`
+        ? pt.hallFit(hallCap, actualGuests, h.rating || 4.5)
+        : pt.hallLow(hallCap, actualGuests)
     };
   }).sort((a, b) => b.score - a.score);
 
@@ -430,15 +510,15 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
       effectivePrice,
       isEstimated: c.price == null,
       fitsPlan: fitsBudget,
-      pickReason: `Chosen for rating ${c.rating || 4.5}, and it fits your catering budget.`
+      pickReason: pt.caterReason(c.rating || 4.5)
     };
   }).sort((a, b) => b.score - a.score);
 
   // 9. Packages
   const packages = [
-    { id: 'pkg-budget', name: 'Budget-friendly', multiplier: config.packages.budget },
-    { id: 'pkg-balanced', name: 'Balanced', multiplier: config.packages.balanced },
-    { id: 'pkg-premium', name: 'Premium', multiplier: config.packages.premium }
+    { id: 'pkg-budget', name: pkgLabels[actualLang].budget, multiplier: config.packages.budget },
+    { id: 'pkg-balanced', name: pkgLabels[actualLang].balanced, multiplier: config.packages.balanced },
+    { id: 'pkg-premium', name: pkgLabels[actualLang].premium, multiplier: config.packages.premium }
   ].map(pkg => {
     const targetH = Math.round(hallSlice * pkg.multiplier);
     const targetC = Math.round(cateringSlice * pkg.multiplier);
@@ -488,17 +568,17 @@ export function planEvent(input = {}, data = { halls: [], caterers: [], decor: [
       capacity: bestFitHall ? bestFitHall.capacity : 600,
       basePrice: hallBasePrice,
       cost: computedHallCost,
-      formulaText: `Base ${formatINR(hallBasePrice)} × ${isAcNeed ? 'AC 1.30' : 'Non-AC 1.00'} × ${durNormalized === 'half day' ? 'Half day 0.60' : durNormalized === 'multiple days' ? `${actualDays} days (${durMult.toFixed(2)})` : 'Full day 1.00'}`,
-      rangeText: `Halls that fit ${actualGuests} guests: ${formatINR(minFittingPrice)} to ${formatINR(maxFittingPrice)}`
+      formulaText: `${pt.baseWord} ${formatINR(hallBasePrice)} × ${isAcNeed ? pt.acWord : pt.nonAcWord} × ${durNormalized === 'half day' ? pt.halfDayWord : durNormalized === 'multiple days' ? pt.daysWord(actualDays, durMult.toFixed(2)) : pt.fullDayWord}`,
+      rangeText: pt.hallRange(actualGuests, formatINR(minFittingPrice), formatINR(maxFittingPrice))
     } : null,
     decor: hasHall ? {
       cost: computedDecorCost,
-      formulaText: `${decorLevel.charAt(0).toUpperCase() + decorLevel.slice(1)} Decoration package${actualDays > 1 ? ` (${actualDays} days)` : ''}`
+      formulaText: pt.decorPkg(decorLabels[actualLang][decorLevel.toLowerCase()] || decorLevel, actualDays)
     } : null,
     catering: hasCatering ? {
       targetPlate,
       cost: computedCateringCost,
-      rangeText: `Plate rate: ₹${minPlate}–₹${maxPlate} per plate (${actualGuests} guests ≈ ${formatINR(Cmin)}–${formatINR(Cmax)})`
+      rangeText: pt.plateRange(minPlate, maxPlate, actualGuests, formatINR(Cmin), formatINR(Cmax))
     } : null,
     subtotal: (hasHall ? computedHallCost + computedDecorCost : 0) + (hasCatering ? computedCateringCost : 0),
     budget: actualBudget,

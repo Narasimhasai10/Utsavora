@@ -1,43 +1,84 @@
 import React, { useEffect, useState, useRef } from 'react';
-import RealisticDiya from './RealisticDiya.jsx';
+import { useI18n } from '../../i18n/index.js';
+
+const DIYA_RIM_DOTS = [
+  [14, 46],
+  [22, 52],
+  [31, 56],
+  [40, 57],
+  [49, 56],
+  [58, 52],
+  [66, 46]
+];
+
+const MANDALA_OUTER_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+const MANDALA_INNER_ANGLES = [15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345];
+
+/**
+ * Ported from design 3's diya(s, d) JS helper in Loader Preview.html.
+ */
+function DiyaLamp({ size = 84, delay = 0 }) {
+  const vars = { '--utsv-s': `${size}px`, '--utsv-d': `${delay}s` };
+  return (
+    <div className="utsv-diya" style={vars}>
+      <div className="utsv-glow" style={vars} />
+      <svg viewBox="0 0 80 70" style={{ '--utsv-s': `${size}px` }} aria-hidden="true">
+        <ellipse cx="40" cy="67" rx="32" ry="3" fill="#000" opacity=".35" />
+        <path
+          className="utsv-sm"
+          style={vars}
+          d="M40 26C35 19 45 14 40 6C38 11 42 14 40 18"
+          stroke="#fff"
+          strokeWidth="1"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <g className="utsv-ig" style={vars}>
+          <g className="utsv-fl">
+            <path d="M40 29C32 20 38 11 40 0C42 11 48 20 40 29Z" fill="url(#utsv-fg)" />
+          </g>
+        </g>
+        <path d="M5 34C5 58 24 66 40 66C56 66 75 58 75 34Z" fill="url(#utsv-cu)" />
+        <path
+          d="M9 38C10 52 20 60 30 62"
+          stroke="#fff"
+          strokeOpacity=".3"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <ellipse cx="40" cy="34" rx="35" ry="8" fill="#c9632a" stroke="#eba56b" strokeWidth="1" />
+        <ellipse cx="40" cy="34.5" rx="29" ry="5.5" fill="#3a2410" />
+        <ellipse cx="40" cy="35" rx="20" ry="3" fill="#6b4a1c" />
+        <path d="M40 33L40 27" stroke="#2a1608" strokeWidth="2" strokeLinecap="round" />
+        {DIYA_RIM_DOTS.map(([cx, cy], i) => (
+          <circle
+            key={i}
+            className="utsv-tw"
+            style={{ animationDelay: `${i * 0.25}s` }}
+            cx={cx}
+            cy={cy}
+            r="1.5"
+            fill="#ffd98a"
+          />
+        ))}
+      </svg>
+    </div>
+  );
+}
 
 /**
  * DiyaLoader
- * A reusable festive loader for Utsavora with 3 realistic Indian terracotta oil lamps (diyas).
- *
- * Requirements fulfilled:
- * 1. Preserves underlying page view blurred under backdrop-filter: blur(14px) and rgba(58,10,30,0.45).
- * 2. 3 Diyas in a row (centre one bigger), sequentially lighting from left to right over ~2.4s.
- * 3. Realistic flicker with multi-axis sway and irregular timing.
- * 4. Staggered bouncing dot animation on caption: "Lighting the lamps for your function…"
- * 5. Accessible with role="status", aria-label="Loading", screen-reader live announcements.
- * 6. Supports prefers-reduced-motion.
- *
- * Props:
- * - isOpen: boolean (whether loader is displayed)
- * - onComplete: function (called after simulated API call & fade out finish)
- * - caption: string (caption displayed below lamps)
- * - duration: number (total duration in ms before starting fade out, default: 3200)
+ * Inline full-screen blurred overlay using Design 3 ("Namaskaram hands only + lamps")
+ * from Loader_Preview.html. Trigger and timing logic preserved identically.
  */
 export default function DiyaLoader({
   isOpen = false,
   onComplete,
-  caption = "Lighting the lamps for your function…",
+  caption,
   duration = 3200
 }) {
-  // Lighting state flags for each of the 3 diyas
-  const [diya1Lit, setDiya1Lit] = useState(false);
-  const [diya1Igniting, setDiya1Igniting] = useState(false);
-  const [diya1Smoke, setDiya1Smoke] = useState(false);
-
-  const [diya2Lit, setDiya2Lit] = useState(false);
-  const [diya2Igniting, setDiya2Igniting] = useState(false);
-  const [diya2Smoke, setDiya2Smoke] = useState(false);
-
-  const [diya3Lit, setDiya3Lit] = useState(false);
-  const [diya3Igniting, setDiya3Igniting] = useState(false);
-  const [diya3Smoke, setDiya3Smoke] = useState(false);
-
+  const { t } = useI18n();
   const [isRendered, setIsRendered] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
 
@@ -51,72 +92,20 @@ export default function DiyaLoader({
   useEffect(() => {
     if (!isOpen) {
       if (isRendered && !isExiting) {
-        // External trigger closed it: fade out
         setIsExiting(true);
         const exitTimer = setTimeout(() => {
           setIsRendered(false);
           setIsExiting(false);
-          resetLamps();
         }, 600);
         timersRef.current.push(exitTimer);
       }
-      return;
+      return undefined;
     }
 
-    // When isOpen turns true:
     clearAllTimers();
     setIsRendered(true);
     setIsExiting(false);
-    resetLamps();
 
-    // Check if user prefers reduced motion
-    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion) {
-      // Light all immediately without animation delays
-      setDiya1Lit(true);
-      setDiya2Lit(true);
-      setDiya3Lit(true);
-
-      const finishTimer = setTimeout(() => {
-        setIsExiting(true);
-        setTimeout(() => {
-          setIsRendered(false);
-          setIsExiting(false);
-          if (onComplete) onComplete();
-        }, 600);
-      }, duration);
-      timersRef.current.push(finishTimer);
-      return;
-    }
-
-    // Realistic sequential lighting sequence over ~2.4s:
-    // Diya 1 (Left): 180ms spark -> 420ms lights with smoke
-    const t1 = setTimeout(() => setDiya1Igniting(true), 180);
-    const t2 = setTimeout(() => {
-      setDiya1Igniting(false);
-      setDiya1Lit(true);
-      setDiya1Smoke(true);
-    }, 450);
-
-    // Diya 2 (Centre, Larger): 980ms spark -> 1240ms lights with smoke
-    const t3 = setTimeout(() => setDiya2Igniting(true), 980);
-    const t4 = setTimeout(() => {
-      setDiya2Igniting(false);
-      setDiya2Lit(true);
-      setDiya2Smoke(true);
-    }, 1250);
-
-    // Diya 3 (Right): 1780ms spark -> 2050ms lights with smoke
-    const t5 = setTimeout(() => setDiya3Igniting(true), 1780);
-    const t6 = setTimeout(() => {
-      setDiya3Igniting(false);
-      setDiya3Lit(true);
-      setDiya3Smoke(true);
-    }, 2080);
-
-    // All lamps lit and flickering together by ~2.4s.
-    // Overlay stays for approx 3.2s, then fades out smoothly over 0.6s
     const tFadeOut = setTimeout(() => {
       setIsExiting(true);
     }, duration);
@@ -124,97 +113,167 @@ export default function DiyaLoader({
     const tComplete = setTimeout(() => {
       setIsRendered(false);
       setIsExiting(false);
-      resetLamps();
       if (onComplete) {
         onComplete();
       }
     }, duration + 600);
 
-    timersRef.current.push(t1, t2, t3, t4, t5, t6, tFadeOut, tComplete);
+    timersRef.current.push(tFadeOut, tComplete);
 
     return () => clearAllTimers();
   }, [isOpen, duration, onComplete]);
-
-  const resetLamps = () => {
-    setDiya1Lit(false);
-    setDiya1Igniting(false);
-    setDiya1Smoke(false);
-
-    setDiya2Lit(false);
-    setDiya2Igniting(false);
-    setDiya2Smoke(false);
-
-    setDiya3Lit(false);
-    setDiya3Igniting(false);
-    setDiya3Smoke(false);
-  };
 
   if (!isRendered) return null;
 
   return (
     <div
-      className={`diya-loader-overlay is-visible ${isExiting ? 'is-exiting' : ''}`}
+      className={`utsv-loader-overlay utsv-is-visible ${isExiting ? 'utsv-is-exiting' : ''}`}
       role="status"
       aria-live="polite"
-      aria-label="Loading"
+      aria-label={t('common.loading')}
     >
-      <div className="diya-loader-content">
-        {/* 3 Diyas in a row - centre one is larger */}
-        <div className="diyas-group" aria-hidden="true">
-          {/* Diya 1: Left */}
-          <RealisticDiya
-            idPrefix="diya-left"
-            className="diya-left"
-            size="small"
-            isLit={diya1Lit}
-            isIgniting={diya1Igniting}
-            showSmoke={diya1Smoke}
-          />
+      {/* Shared SVG gradient definitions (prefixed with utsv-) */}
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+        <defs>
+          <linearGradient id="utsv-cu" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#e98a45" />
+            <stop offset=".55" stopColor="#b8531f" />
+            <stop offset="1" stopColor="#7a3214" />
+          </linearGradient>
+          <radialGradient id="utsv-fg" cx=".5" cy=".7">
+            <stop offset="0" stopColor="#fff6c8" />
+            <stop offset=".5" stopColor="#ffb02e" />
+            <stop offset="1" stopColor="#e8481c" />
+          </radialGradient>
+          <linearGradient id="utsv-sk" x1="0" x2="1">
+            <stop offset="0" stopColor="#f4bd92" />
+            <stop offset="1" stopColor="#e8a477" />
+          </linearGradient>
+          <linearGradient id="utsv-sv" x1="0" x2="1">
+            <stop offset="0" stopColor="#e3e5ea" />
+            <stop offset="1" stopColor="#9a9eaa" />
+          </linearGradient>
+        </defs>
+      </svg>
 
-          {/* Diya 2: Centre (Bigger) */}
-          <RealisticDiya
-            idPrefix="diya-center"
-            className="diya-center"
-            size="large"
-            isLit={diya2Lit}
-            isIgniting={diya2Igniting}
-            showSmoke={diya2Smoke}
-          />
+      <div className="utsv-loader-content">
+        <div className="utsv-row">
+          <DiyaLamp size={84} delay={0.4} />
 
-          {/* Diya 3: Right */}
-          <RealisticDiya
-            idPrefix="diya-right"
-            className="diya-right"
-            size="small"
-            isLit={diya3Lit}
-            isIgniting={diya3Igniting}
-            showSmoke={diya3Smoke}
-          />
+          <div className="utsv-hw">
+            <div className="utsv-halo" />
+            <svg viewBox="0 0 300 300" aria-label={t('loader.handsAria')}>
+              <defs>
+                <path id="utsv-pt" d="M0-138C18-118 18-92 0-72C-18-92-18-118 0-138Z" />
+                <path id="utsv-pt2" d="M0-112C12-98 12-82 0-68C-12-82-12-98 0-112Z" />
+              </defs>
+              <g
+                className="utsv-mand"
+                fill="#f2d47a"
+                fillOpacity=".12"
+                stroke="#e8c860"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              >
+                {MANDALA_OUTER_ANGLES.map((angle) => (
+                  <use
+                    key={`o-${angle}`}
+                    href="#utsv-pt"
+                    transform={`translate(150 140) rotate(${angle})`}
+                  />
+                ))}
+                <g strokeOpacity=".7">
+                  {MANDALA_INNER_ANGLES.map((angle) => (
+                    <use
+                      key={`i-${angle}`}
+                      href="#utsv-pt2"
+                      transform={`translate(150 140) rotate(${angle})`}
+                    />
+                  ))}
+                </g>
+                <circle cx="150" cy="140" r="66" fill="#f2d47a" fillOpacity=".22" stroke="none" />
+              </g>
+              <g className="utsv-hp">
+                <g id="utsv-hArm">
+                  <g transform="translate(130 214) rotate(35)">
+                    <rect x="-20" y="-24" width="40" height="114" rx="6" fill="#dd9565" />
+                    <rect x="-21" y="26" width="42" height="26" rx="7" fill="#f4c430" />
+                    <rect x="-21" y="30" width="42" height="4" fill="#fff" opacity=".25" />
+                    <g fill="#b5382a" stroke="#7a1f16" strokeWidth=".8">
+                      <circle cx="-16" cy="8" r="4.3" />
+                      <circle cx="-8" cy="9" r="4.3" />
+                      <circle cx="0" cy="9.5" r="4.3" />
+                      <circle cx="8" cy="9" r="4.3" />
+                      <circle cx="16" cy="8" r="4.3" />
+                    </g>
+                  </g>
+                </g>
+                <use href="#utsv-hArm" transform="translate(300,0) scale(-1,1)" />
+                <g id="utsv-hand">
+                  <path
+                    d="M150 40C140 52 128 90 120 130C114 160 108 190 110 222L150 222Z"
+                    fill="url(#utsv-sk)"
+                    stroke="#c98558"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M148 50C138 82 128 120 124 160M146 64C132 100 121 140 119 180"
+                    stroke="#d29a68"
+                    strokeWidth="1.2"
+                    fill="none"
+                  />
+                  <rect x="124" y="104" width="26" height="8" rx="4" fill="#f4c430" />
+                  <path
+                    d="M126 150C120 170 116 190 114 214"
+                    stroke="#f4c430"
+                    strokeWidth="1"
+                    fill="none"
+                    strokeDasharray="3 3"
+                  />
+                </g>
+                <use href="#utsv-hand" transform="translate(300,0) scale(-1,1)" />
+                <path d="M150 42L150 222" stroke="#c98558" strokeWidth="1.5" />
+              </g>
+              <g fill="#ffd98a">
+                <circle className="utsv-tw" cx="22" cy="60" r="3" />
+                <circle className="utsv-tw" style={{ animationDelay: '.6s' }} cx="280" cy="50" r="3" />
+                <circle className="utsv-tw" style={{ animationDelay: '1.1s' }} cx="30" cy="200" r="2.5" />
+                <circle className="utsv-tw" style={{ animationDelay: '.3s' }} cx="274" cy="190" r="2.5" />
+                <circle className="utsv-tw" style={{ animationDelay: '.9s' }} cx="150" cy="6" r="3" />
+              </g>
+            </svg>
+          </div>
+
+          <DiyaLamp size={84} delay={1.0} />
         </div>
 
-        {/* Caption in Yatra One with 3 animated bouncing dots */}
-        <p className="diya-caption-text">
-          <span>Lighting the lamps for your function…</span>
-          <span className="bouncing-dots" aria-hidden="true">
-            <span className="dot-bounce">.</span>
-            <span className="dot-bounce">.</span>
-            <span className="dot-bounce">.</span>
+        <div className="utsv-cap">
+          {t('loader.namaskaram')}
+          <span className="utsv-dots" aria-hidden="true">
+            <span>.</span>
+            <span>.</span>
+            <span>.</span>
           </span>
-        </p>
+          <small>{t('loader.caption')}</small>
+        </div>
 
         {/* Screen reader only announcement */}
-        <span className="sr-only" style={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          padding: '0',
-          margin: '-1px',
-          overflow: 'hidden',
-          clip: 'rect(0, 0, 0, 0)',
-          whiteSpace: 'nowrap',
-          border: '0'
-        }}>
-          {caption}
+        <span
+          className="sr-only"
+          style={{
+            position: 'absolute',
+            width: '1px',
+            height: '1px',
+            padding: '0',
+            margin: '-1px',
+            overflow: 'hidden',
+            clip: 'rect(0, 0, 0, 0)',
+            whiteSpace: 'nowrap',
+            border: '0'
+          }}
+        >
+          {caption || t('loader.caption')}
         </span>
       </div>
     </div>

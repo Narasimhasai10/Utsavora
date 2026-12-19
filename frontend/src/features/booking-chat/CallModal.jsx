@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useI18n } from '../../i18n/index.js';
 
 /**
  * Masked In-App Voice Call Screen
@@ -12,13 +13,14 @@ export default function CallModal({
   onClose,
   onCallEnded
 }) {
+  const { t } = useI18n();
   const [callStage, setCallStage] = useState('ringing'); // 'ringing' | 'connected' | 'ended'
   const [callSeconds, setCallSeconds] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeaker, setIsSpeaker] = useState(false);
 
   // Role label: "hall manager" | "catering manager" | "event manager"
-  const roleLabel = vendor?.managerRole || (vendor?.type === 'hall' ? 'hall manager' : vendor?.type === 'caterer' ? 'catering manager' : 'event manager');
+  const roleLabel = vendor?.managerRole || (vendor?.type === 'hall' ? t('call.hallManager') : vendor?.type === 'caterer' ? t('call.cateringManager') : t('call.eventManager'));
 
   useEffect(() => {
     if (isOpen && vendor) {
@@ -79,7 +81,7 @@ export default function CallModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Private in-app call"
+      aria-label={t('call.ariaLabel')}
     >
       <div style={{ textAlign: 'center', maxWidth: '380px', width: '100%' }}>
         {/* Pulsing Green Circle Animation */}
@@ -105,16 +107,16 @@ export default function CallModal({
 
         {callStage === 'ringing' ? (
           <p style={{ color: 'var(--gold)', fontSize: '0.95rem', margin: '0 0 16px' }}>
-            Connecting you to the {roleLabel} via Utsavora…
+            {t('call.connecting', { role: roleLabel })}
           </p>
         ) : (
           <div style={{ color: 'var(--leaf)', fontSize: '1.1rem', fontWeight: 700, margin: '0 0 16px' }}>
-            Connected · {formatTimer(callSeconds)}
+            {t('call.connected', { time: formatTimer(callSeconds) })}
           </div>
         )}
 
         <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: '14px', padding: '10px 14px', margin: '16px 0 28px', fontSize: '0.85rem', color: '#FFE7B0' }}>
-          🔒 Your number stays private. So does theirs.
+          {t('call.privacyNote')}
         </div>
 
         {/* Buttons: Mute, Speaker, End call */}

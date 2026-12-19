@@ -7,6 +7,7 @@ import {
   confirmVendorBooking
 } from '../../shared/data-service/index.js';
 import { VENDOR_CONFIG } from '../dashboard-plan/engine/config.js';
+import { useI18n } from '../../i18n/index.js';
 
 const EVENT_COLORS = {
   Wedding: '#B5173B',
@@ -28,6 +29,7 @@ const CANCELLATION_REASONS = [
 ];
 
 export default function VendorBookings({ vendor, onNavigate }) {
+  const { t } = useI18n();
   const [bookings, setBookings] = useState([]);
   const [branches, setBranches] = useState([]);
   const [activeTab, setActiveTab] = useState('upcoming'); // 'upcoming' | 'past' | 'cancelled'
@@ -39,6 +41,8 @@ export default function VendorBookings({ vendor, onNavigate }) {
   const [selectedBookingDetails, setSelectedBookingDetails] = useState(null);
   const [cancelModalBooking, setCancelModalBooking] = useState(null);
   const [cancelReason, setCancelReason] = useState(CANCELLATION_REASONS[0]);
+  const [cancelCustomText, setCancelCustomText] = useState('');
+  const [cancelError, setCancelError] = useState('');
   const [cancelNote, setCancelNote] = useState('');
   const [isSubmittingCancel, setIsSubmittingCancel] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
@@ -125,21 +129,29 @@ export default function VendorBookings({ vendor, onNavigate }) {
     }
   };
 
-  // Handle Cancel Booking
+  // Handle Cancel Booking (Item 7: require 10-300 char reason)
   const handleConfirmCancel = async () => {
     if (!cancelModalBooking || !vendor?.username) return;
+    const isOther = cancelReason === '__other__';
+    const effectiveReason = (isOther ? cancelCustomText : cancelReason).trim();
+    if (effectiveReason.length < 10 || effectiveReason.length > 300) {
+      setCancelError(t('vendorCancel.errReasonLength'));
+      return;
+    }
 
+    setCancelError('');
     setIsSubmittingCancel(true);
     try {
-      await cancelVendorBooking(vendor.username, cancelModalBooking.id, cancelReason, cancelNote);
+      await cancelVendorBooking(vendor.username, cancelModalBooking.id, effectiveReason, cancelNote);
       setIsSubmittingCancel(false);
       setCancelModalBooking(null);
+      setCancelCustomText('');
       setCancelNote('');
       await reloadBookings();
-      showToast('Booking cancelled. Full refund initiated for customer.');
+      showToast(t('vendorCancel.cancelledSuccess'));
     } catch (err) {
       setIsSubmittingCancel(false);
-      showToast(err.message || 'Failed to cancel booking');
+      setCancelError(err.message || t('vendorCancel.errReasonLength'));
     }
   };
 
@@ -692,25 +704,64 @@ export default function VendorBookings({ vendor, onNavigate }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
               <div>
                 <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
-                  Reason for Cancellation *
+                  {t('vendorCancel.quickReasonsLabel')} *
                 </label>
                 <select
                   value={cancelReason}
-                  onChange={e => setCancelReason(e.target.value)}
+                  onChange={e => {
+                    setCancelReason(e.target.value);
+                    setCancelError('');
+                  }}
                   style={{
                     width: '100%',
                     padding: '10px 14px',
                     borderRadius: '12px',
                     border: '1px solid var(--line)',
                     background: 'var(--bg)',
+                    color: 'var(--text)',
                     fontSize: '13px'
                   }}
                 >
                   {CANCELLATION_REASONS.map(r => (
                     <option key={r} value={r}>{r}</option>
                   ))}
+                  <option value="__other__">{t('vendorCancel.reasonOther')}</option>
                 </select>
               </div>
+
+              {cancelReason === '__other__' && (
+                <div>
+                  <textarea
+                    rows={3}
+                    maxLength={300}
+                    placeholder={t('vendorCancel.customPlaceholder')}
+                    value={cancelCustomText}
+                    onChange={e => {
+                      setCancelCustomText(e.target.value);
+                      if (cancelError) setCancelError('');
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: '12px',
+                      border: '1px solid var(--line)',
+                      background: 'var(--bg)',
+                      color: 'var(--text)',
+                      fontFamily: 'Hind, sans-serif',
+                      fontSize: '13px'
+                    }}
+                  />
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '4px', textAlign: 'right' }}>
+                    {t('vendorCancel.charCount', { count: cancelCustomText.trim().length })}
+                  </div>
+                </div>
+              )}
+
+              {cancelError && (
+                <div role="alert" style={{ color: 'var(--rose)', fontSize: '0.82rem' }}>
+                  ⚠️ {cancelError}
+                </div>
+              )}
 
               <div>
                 <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>

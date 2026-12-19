@@ -171,6 +171,16 @@ The vendor dashboard allows service providers to manage their business activitie
 ![Vendor Dashboard](docs/screenshots/vendor-dashboard.png)
 
 ---
+## Run Without a Server (Demo Mode)
+
+After running `npm run build`:
+
+1. Open index.html by double-clicking it. It is a self-contained build that runs in your browser.
+2. Log in with the demo customer account:
+   - Mobile: 9390075877
+   - Password: sai@1398
+
+This demo mode uses offline data. Features that need the backend, database or payments require the servers to be running.
 
 ## 🚀 Installation and Setup
 

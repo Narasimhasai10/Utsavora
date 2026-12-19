@@ -15,6 +15,7 @@ import {
   subscribeMode
 } from './shared/data-service/index.js';
 import Header from './shared/components/Header.jsx';
+import AiCancellationAlertModal from './shared/components/AiCancellationAlertModal.jsx';
 import HomePage from './features/home-auth/HomePage.jsx';
 import DashboardView from './features/dashboard-plan/DashboardView.jsx';
 import DetailsPage from './features/home-auth/DetailsPage.jsx';
@@ -36,11 +37,13 @@ import VendorProfile from './features/vendor/VendorProfile.jsx';
 import { unreadCountForVendor, subscribeChat } from './features/booking-chat/chatStore.js';
 import ErrorBoundary from './shared/components/ErrorBoundary.jsx';
 import { clearStoredPlaceFilter } from './features/dashboard-plan/placeFilter.js';
+import { useI18n } from './i18n/index.js';
 
 const KNOWN_VENDOR_ROUTES = ['home', 'halls', 'details', 'bookings', 'requests', 'revenue', 'profile'];
 const KNOWN_USER_ROUTES = ['dashboard', 'vendor', 'chat', 'bookings', 'details', 'book', 'pay'];
 
 export default function App() {
+  const { t } = useI18n();
   // Current user & vendor sessions
   const [user, setUser] = useState(() => getCurrentUser());
   const [vendor, setVendor] = useState(() => getCurrentVendor());
@@ -317,6 +320,19 @@ export default function App() {
     window.location.hash = '#/home';
   };
 
+  // Account Deleted handler (User or Vendor) -> clear session & redirect to login modal
+  const handleAccountDeleted = () => {
+    clearStoredPlaceFilter();
+    setUser(null);
+    setVendor(null);
+    setCurrentUser(null);
+    vendorLogout();
+    setCurrentRoute({ isVendor: false, view: 'home' });
+    setAuthMode('login');
+    setAuthOpen(true);
+    window.location.hash = '#/login';
+  };
+
   // Location update handler
   const handleUpdateUserLocation = (newLoc) => {
     clearStoredPlaceFilter();
@@ -331,7 +347,7 @@ export default function App() {
       return updated;
     });
 
-    triggerLoader(`Finding the best in ${newLoc.city}…`);
+    triggerLoader(t('loader.findingCity', { city: newLoc.city }));
   };
 
   // User profile updated from DetailsPage
@@ -389,7 +405,7 @@ export default function App() {
       if (detail?.type === 'MESSAGE_SENT' && (detail?.sender === 'customer' || detail?.sender === 'user')) {
         if (vendor?.username && detail?.vendorUsername && detail.vendorUsername.toLowerCase() === vendor.username.toLowerCase()) {
           const senderName = detail.customerName || 'Customer';
-          setAppToast(`New message from ${senderName}`);
+          setAppToast(t('common.newMessageFrom', { name: senderName }));
           setTimeout(() => setAppToast(''), 5000);
         }
       }
@@ -440,14 +456,14 @@ export default function App() {
       return;
     }
     setIsLoaderOpen(true);
-    setLoaderCaption('Confirming and saving your booking…');
+    setLoaderCaption(t('loader.savingBooking'));
     try {
       await saveUserBooking(user.phone, bookingDetails);
       setIsLoaderOpen(false);
       window.location.hash = '#/bookings';
     } catch (err) {
       setIsLoaderOpen(false);
-      setAppToast(err.message || 'Failed to save booking. Please try again.');
+      setAppToast(err.message || t('common.failedToSaveBooking'));
       setTimeout(() => setAppToast(''), 5000);
     }
   };
@@ -588,6 +604,7 @@ export default function App() {
                     vendor={vendor}
                     onVendorUpdated={handleVendorUpdated}
                     onLogout={handleVendorLogout}
+                    onAccountDeleted={handleAccountDeleted}
                   />
                 </ErrorBoundary>
               )}
@@ -641,6 +658,7 @@ export default function App() {
                   user={user}
                   onBack={() => { window.location.hash = '#/dashboard'; }}
                   onUserUpdated={handleUserUpdated}
+                  onAccountDeleted={handleAccountDeleted}
                 />
               </ErrorBoundary>
             )}
@@ -695,6 +713,19 @@ export default function App() {
           onRequestLoader={(cb) => triggerLoader('Lighting the lamps for your account…', cb)}
         />
 
+        {/* Item 7: Unavoidable AI cancellation alert modal (persisted per user in Notification table) */}
+        <AiCancellationAlertModal
+          user={user}
+          onViewVendor={(alt) => {
+            if (alt?.id) {
+              window.location.hash = `#/vendor/${alt.id}`;
+            }
+          }}
+          onBrowseSearch={() => {
+            window.location.hash = '#/dashboard';
+          }}
+        />
+
         {/* Reusable DiyaLoader */}
         <DiyaLoader
           isOpen={isLoaderOpen}
@@ -721,7 +752,7 @@ export default function App() {
               borderRadius: '50%',
               background: modeState === 'live' ? '#5FD38D' : '#E8B84A'
             }} />
-            {modeState === 'live' ? 'Live' : 'Offline demo mode'}
+            {modeState === 'live' ? t('common.live') : t('common.offlineDemo')}
           </span>
         </footer>
       </div>

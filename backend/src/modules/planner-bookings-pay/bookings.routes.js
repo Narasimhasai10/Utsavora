@@ -5,6 +5,11 @@ import { requireAuth } from "../auth-users-admin/auth.middleware.js";
 import { pricingService } from "./pricing.js";
 import { releaseExpiredHolds } from "./holds.js";
 import { config } from "../../config.js";
+import { getDateRangeIST, isPastDateIST } from "../../utils/dateIST.js";
+import { findCancellationAlternatives } from "./cancellationAlternatives.js";
+
+const CANCEL_REASON_MIN = 10;
+const CANCEL_REASON_MAX = 300;
 
 const router = Router();
 
@@ -83,13 +88,10 @@ router.post("/", requireAuth, async (req, res, next) => {
       return res.status(404).json({ error: { message: "Branch not found" } });
     }
 
-    // Generate date array
-    const dates = [];
-    let curr = new Date(startDate);
-    const end = new Date(finalEndDate);
-    while (curr <= end) {
-      dates.push(curr.toISOString().split("T")[0]);
-      curr.setDate(curr.getDate() + 1);
+    // Generate date array in Asia/Kolkata calendar dates
+    const dates = getDateRangeIST(startDate, finalEndDate);
+    if (dates.length === 0) {
+      return res.status(400).json({ error: { code: "INVALID_DATE", message: "Invalid startDate or endDate" } });
     }
 
     // Run in Prisma transaction to guarantee atomic double-booking prevention
@@ -105,8 +107,9 @@ router.post("/", requireAuth, async (req, res, next) => {
         }
       });
       if (blocks.length > 0) {
-        const err = new Error(`Date ${blocks[0].date} is blocked by vendor`);
+        const err = new Error("This date is not available. The vendor has blocked it. Please choose another date.");
         err.status = 409;
+        err.code = "DATE_BLOCKED";
         throw err;
       }
 
@@ -363,7 +366,13 @@ router.post("/:id/cancel", requireAuth, async (req, res, next) => {
       where: { id },
       include: {
         payments: { where: { status: "paid" } },
-        branch: true
+        branch: {
+          include: {
+            city: true,
+            hallDetails: true,
+            plateRates: true
+          }
+        }
       }
     });
 
@@ -380,6 +389,19 @@ router.post("/:id/cancel", requireAuth, async (req, res, next) => {
 
     if (!isUser && !isVendor && req.user.role !== "admin") {
       return res.status(403).json({ error: { message: "Forbidden" } });
+    }
+
+    // Item 7: When a vendor cancels, require a reason between 10 and 300 characters
+    const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+    if (isVendor) {
+      if (trimmedReason.length < CANCEL_REASON_MIN || trimmedReason.length > CANCEL_REASON_MAX) {
+        return res.status(400).json({
+          error: {
+            code: "CANCEL_REASON_REQUIRED",
+            message: `Cancellation reason is required and must be between ${CANCEL_REASON_MIN} and ${CANCEL_REASON_MAX} characters.`
+          }
+        });
+      }
     }
 
     const totalPaid = booking.payments.reduce((sum, p) => sum + p.amount, 0);
@@ -450,13 +472,48 @@ router.post("/:id/cancel", requireAuth, async (req, res, next) => {
         data: {
           status: newStatus,
           paymentStatus,
-          cancelReason: reason || "Cancelled",
+          cancelReason: isVendor ? trimmedReason : (trimmedReason || "Cancelled"),
           cancelNote: note || null,
           cancelledAt: new Date(),
           holdExpiresAt: null
         }
       });
     });
+
+    // Item 7: Persist AI cancellation alert with vendor's exact reason & top 3 available alternatives (owner-only Notification)
+    let aiAlert = null;
+    if (isVendor) {
+      try {
+        const { alternatives, relaxed } = await findCancellationAlternatives(booking, { prisma });
+        aiAlert = {
+          bookingId: updated.id,
+          bookingCode: booking.code,
+          branchId: booking.branchId,
+          branchName: booking.branch?.name || "Vendor",
+          kind: booking.kind,
+          city: booking.branch?.city?.city || "",
+          eventDate: booking.startDate,
+          endDate: booking.endDate,
+          guests: booking.guests,
+          originalPrice: booking.subtotal,
+          reason: trimmedReason,
+          alternatives,
+          relaxed,
+          createdAt: new Date().toISOString()
+        };
+        await prisma.notification.create({
+          data: {
+            userId: booking.userId,
+            type: "ai_vendor_cancelled",
+            title: `Booking ${booking.code} cancelled by vendor`,
+            body: JSON.stringify(aiAlert),
+            readAt: null
+          }
+        });
+      } catch (alertErr) {
+        // Non-fatal: do not fail cancellation if recommendation lookup encounters an error
+      }
+    }
 
     res.json({
       data: {
@@ -465,7 +522,9 @@ router.post("/:id/cancel", requireAuth, async (req, res, next) => {
         paymentStatus: updated.paymentStatus,
         refundPercentage,
         refundAmount,
-        cancelledAt: updated.cancelledAt
+        cancelledAt: updated.cancelledAt,
+        cancelReason: updated.cancelReason,
+        aiAlert
       }
     });
   } catch (err) {
@@ -497,11 +556,24 @@ router.post("/:id/review", requireAuth, async (req, res, next) => {
     }
 
     if (booking.review) {
-      return res.status(400).json({ error: { message: "Review already submitted for this booking" } });
+      return res.status(400).json({ error: { code: "REVIEW_EXISTS", message: "Review already submitted for this booking" } });
     }
 
-    if (booking.status !== "completed") {
-      return res.status(400).json({ error: { message: "Only completed bookings can be reviewed" } });
+    // Item 5: Allow review only if completed OR (confirmed/paid AND event endDate has passed in Asia/Kolkata)
+    const isCancelledOrRejected = booking.status.startsWith("cancelled") || booking.status === "rejected" || booking.status === "expired";
+    const isPaidOrConfirmed = booking.status === "confirmed" || booking.paymentStatus === "paid";
+    const eventEndedIST = isPastDateIST(booking.endDate || booking.startDate);
+    const canReview = !isCancelledOrRejected && (
+      booking.status === "completed" || (isPaidOrConfirmed && eventEndedIST)
+    );
+
+    if (!canReview) {
+      return res.status(400).json({
+        error: {
+          code: "REVIEW_NOT_ALLOWED",
+          message: "You can review after your event is completed"
+        }
+      });
     }
 
     const review = await prisma.$transaction(async (tx) => {

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../../utils/prisma.js";
 import { storageAdapter } from "../../adapters/storage/index.js";
+import { getTodayIST } from "../../utils/dateIST.js";
 
 const router = Router();
 
@@ -283,6 +284,18 @@ router.get("/:id", async (req, res, next) => {
       ? (fileMap.get(branch.coverPhotoId) || (branch.coverPhotoId.startsWith('/uploads') ? branch.coverPhotoId : null))
       : (photos.find(p => p.isCover)?.url || photos[0]?.url || null);
 
+    // Item 4: Include vendor blocked dates from today onwards in Asia/Kolkata (NO reasons exposed!)
+    const todayIST = getTodayIST();
+    const upcomingBlocks = await prisma.availabilityBlock.findMany({
+      where: {
+        branchId: branch.id,
+        date: { gte: todayIST }
+      },
+      select: { date: true },
+      orderBy: { date: "asc" }
+    });
+    const blockedDates = upcomingBlocks.map(b => b.date);
+
     // Safe sanitized response
     const sanitized = {
       id: branch.id,
@@ -301,6 +314,7 @@ router.get("/:id", async (req, res, next) => {
       ratingCount: branch.ratingCount,
       bookingsCount: branch.bookingsCount,
       amenities,
+      blockedDates,
       coverPhotoId: branch.coverPhotoId,
       coverPhotoUrl: coverUrl,
       photos,
@@ -371,12 +385,14 @@ router.get("/:id/availability", async (req, res, next) => {
       return res.status(404).json({ error: { message: "Vendor branch not found" } });
     }
 
-    // Find vendor manual blocks for the month
+    // Find vendor manual blocks for the month from today onwards in Asia/Kolkata (NEVER expose private reason)
+    const todayIST = getTodayIST();
     const blocks = await prisma.availabilityBlock.findMany({
       where: {
         branchId: id,
-        date: { startsWith: month }
-      }
+        date: { startsWith: month, gte: todayIST }
+      },
+      select: { date: true }
     });
 
     // Find active booking dates for the month

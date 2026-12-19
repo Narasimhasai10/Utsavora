@@ -251,12 +251,25 @@
   animation: typingBounce 1.4s infinite ease-in-out both;
 }
 
-.typing-dot:nth-child(1) { animation-delay: -0.32s; }
-.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+.typing-dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
 
 @keyframes typingBounce {
-  0%, 80%, 100% { transform: scale(0); }
-  40% { transform: scale(1); }
+
+  0%,
+  80%,
+  100% {
+    transform: scale(0);
+  }
+
+  40% {
+    transform: scale(1);
+  }
 }
 
 .chat-quick-suggestions {
@@ -392,17 +405,26 @@
   0% {
     box-shadow: 0 0 0 0 rgba(47, 125, 91, 0.7);
   }
+
   70% {
     box-shadow: 0 0 0 26px rgba(47, 125, 91, 0);
   }
+
   100% {
     box-shadow: 0 0 0 0 rgba(47, 125, 91, 0);
   }
 }
 
 @keyframes callTalking {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.05);
+  }
 }
 
 .call-vendor-name {
@@ -1089,4 +1111,99 @@
   margin: 0 auto 28px;
   line-height: 1.5;
 }
-
+
+/* Item 3: Payment process step 2 > Edit option inputs */
+.utsv-booking-edit-inputs input,
+.utsv-booking-edit-inputs textarea,
+.utsv-booking-edit-inputs select {
+  background-color: #2a141e !important;
+  color: #c9b0b8 !important;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.utsv-booking-edit-inputs input::placeholder,
+.utsv-booking-edit-inputs textarea::placeholder {
+  color: rgba(201, 176, 184, 0.6) !important;
+}
+
+.utsv-booking-edit-inputs input:focus,
+.utsv-booking-edit-inputs textarea:focus,
+.utsv-booking-edit-inputs select:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--gold, #e8b84a);
+  border-color: var(--gold, #e8b84a);
+}
+
+.utsv-booking-edit-inputs input:-webkit-autofill,
+.utsv-booking-edit-inputs input:-webkit-autofill:hover,
+.utsv-booking-edit-inputs input:-webkit-autofill:focus,
+.utsv-booking-edit-inputs input:-webkit-autofill:active,
+.utsv-booking-edit-inputs textarea:-webkit-autofill,
+.utsv-booking-edit-inputs select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #2a141e inset !important;
+  box-shadow: 0 0 0 1000px #2a141e inset !important;
+  -webkit-text-fill-color: #c9b0b8 !important;
+  caret-color: #c9b0b8 !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Item 4: Blocked dates calendar & grouped list */
+.utsv-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.utsv-cal-day {
+  aspect-ratio: 1;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.utsv-cal-day.is-past {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.utsv-cal-day.is-blocked {
+  background: rgba(181, 23, 59, 0.16);
+  border-color: rgba(181, 23, 59, 0.45);
+  color: #ffb4a2;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.utsv-cal-day.is-selected {
+  background: var(--gold, #e8b84a);
+  color: #3a0a1e;
+  border-color: var(--gold, #e8b84a);
+  font-weight: 700;
+}
+
+.utsv-cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.utsv-cal-legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: rgba(181, 23, 59, 0.25);
+  border: 1px solid rgba(181, 23, 59, 0.6);
+  display: inline-block;
+}

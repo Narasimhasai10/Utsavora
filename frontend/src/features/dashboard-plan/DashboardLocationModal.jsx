@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n, translateCity, translateState } from '../../i18n/index.js';
 
 export default function DashboardLocationModal({
   showLocationModal,
@@ -11,26 +12,27 @@ export default function DashboardLocationModal({
   handleConfirmLocation,
   CITIES_BY_STATE
 }) {
+  const { t, lang } = useI18n();
   if (!showLocationModal) return null;
 
   return (
-    <div className="md on" role="dialog" aria-modal="true" aria-label="Switch city">
+    <div className="md on" role="dialog" aria-modal="true" aria-label={t('dashboard.switchCityAria')}>
       <div className="mb">
         <button
           type="button"
           className="x"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t('common.close')}
         >
           ×
         </button>
-        <h3>Choose your city</h3>
+        <h3>{t('dashboard.chooseCity')}</h3>
         <p style={{ fontSize: '0.9rem', color: 'var(--muted)', marginTop: '4px', marginBottom: '16px' }}>
-          We show halls and caterers from your city first. You can change it anytime.
+          {t('dashboard.chooseCitySub')}
         </p>
 
         <div style={{ marginBottom: '12px' }}>
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>State</label>
+          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{t('dashboard.state')}</label>
           <select
             value={tempState}
             onChange={(e) => {
@@ -41,19 +43,19 @@ export default function DashboardLocationModal({
             }}
           >
             {Object.keys(CITIES_BY_STATE).map(st => (
-              <option key={st} value={st}>{st}</option>
+              <option key={st} value={st}>{translateState(st, lang)}</option>
             ))}
           </select>
         </div>
 
         <div style={{ marginBottom: '18px' }}>
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>City</label>
+          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{t('dashboard.city')}</label>
           <select
             value={tempCity}
             onChange={(e) => setTempCity(e.target.value)}
           >
             {availableCitiesForState.map(c => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c} value={c}>{translateCity(c, lang)}</option>
             ))}
           </select>
         </div>
@@ -63,7 +65,7 @@ export default function DashboardLocationModal({
           className="btn"
           onClick={handleConfirmLocation}
         >
-          Show this city
+          {t('dashboard.showThisCity')}
         </button>
       </div>
     </div>

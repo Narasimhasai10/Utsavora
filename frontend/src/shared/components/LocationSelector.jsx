@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { INDIAN_LOCATIONS, getCurrentPositionAsync, reverseGeocode } from '../utils/locationService';
+import { useI18n, translateCity, translateState } from '../../i18n/index.js';
 
 export default function LocationSelector({
   value,
@@ -7,6 +8,7 @@ export default function LocationSelector({
   error,
   compact = false
 }) {
+  const { t, lang } = useI18n();
   const [tab, setTab] = useState(value?.source === 'manual' ? 'manual' : 'auto'); // 'auto' | 'manual'
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectError, setDetectError] = useState('');
@@ -205,7 +207,7 @@ export default function LocationSelector({
               >
                 {isDetecting ? (
                   <span className="loc-detecting-spinner">
-                    Finding your location
+                    {t('location.findingLocation')}
                     <span className="bouncing-dots" aria-hidden="true">
                       <span className="dot-bounce">.</span>
                       <span className="dot-bounce">.</span>
@@ -215,13 +217,13 @@ export default function LocationSelector({
                 ) : (
                   <>
                     <span aria-hidden="true" style={{ fontSize: '1.1rem' }}>📍</span>
-                    <span>Use my current location</span>
+                    <span>{t('location.useCurrentLocation')}</span>
                   </>
                 )}
               </button>
 
               <p className="loc-privacy-note">
-                🔒 We only use your location to show nearby halls and caterers.
+                {t('location.privacyNote')}
               </p>
             </>
           ) : (
@@ -277,9 +279,9 @@ export default function LocationSelector({
               value={selectedState}
               onChange={handleStateChange}
             >
-              <option value="">-- Select State --</option>
+              <option value="">-- {t('dashboard.state')} --</option>
               {Object.keys(locations).map((st) => (
-                <option key={st} value={st}>{st}</option>
+                <option key={st} value={st}>{translateState(st, lang)}</option>
               ))}
             </select>
           </div>
@@ -318,9 +320,9 @@ export default function LocationSelector({
                     {!selectedState ? 'Select state first' : '-- Select City --'}
                   </option>
                   {availableCities.map((ct) => (
-                    <option key={ct} value={ct}>{ct}</option>
+                    <option key={ct} value={ct}>{translateCity(ct, lang)}</option>
                   ))}
-                  <option value="__custom__">Other City...</option>
+                  <option value="__custom__">{translateCity('Other City', lang)}...</option>
                 </select>
 
                 {/* Search as you type filter if state is selected */}
@@ -346,7 +348,7 @@ export default function LocationSelector({
                               setCitySearchQuery('');
                             }}
                           >
-                            {ct}
+                            {translateCity(ct, lang)}
                           </button>
                         ))}
                         {filteredCities.length === 0 && (

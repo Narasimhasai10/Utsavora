@@ -256,7 +256,9 @@ export const api = {
     },
     me: () => request('/auth/me'),
     refresh: () => request('/auth/refresh', { method: 'POST' }),
-    verifyDocument: (type, number, branchId) => request('/auth/verify-document', { method: 'POST', body: JSON.stringify({ type, number, branchId }) })
+    verifyDocument: (type, number, branchId) => request('/auth/verify-document', { method: 'POST', body: JSON.stringify({ type, number, branchId }) }),
+    deleteUserAccount: () => request('/users/me', { method: 'DELETE' }),
+    deleteVendorAccount: () => request('/vendors/me', { method: 'DELETE' })
   },
 
   // Vendors
