@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { formatINR } from './engine/planner.js';
 import BranchPhotoPlaceholder from './BranchPhotoPlaceholder.jsx';
 import SafeImage from '../../shared/components/SafeImage.jsx';
+import BlockedDatesPanel from '../../shared/components/BlockedDatesPanel.jsx';
+import { useI18n } from '../../i18n/index.js';
 import { resolvePhotoUrls } from '../../shared/utils/photos.js';
 import { getVendorPreviousWorks, getCurrentUser } from '../../shared/data-service/index.js';
 import { unreadCountForCustomer, subscribeChat } from '../booking-chat/chatStore.js';
@@ -44,6 +46,7 @@ export default function VendorDetailPage({
   onOpenChat,
   onOpenBook
 }) {
+  const { t } = useI18n();
   if (!vendor) return null;
 
   const isHall = vendor.type === 'hall' || Boolean(vendor.capacity);
@@ -495,6 +498,18 @@ export default function VendorDetailPage({
               ))}
             </div>
           )}
+
+          {/* Item 4: Vendor blocked / unavailable dates (from today onwards in Asia/Kolkata, NO reasons shown) */}
+          <div style={{ marginTop: '20px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '14px', padding: '16px' }}>
+            <h3 style={{ fontFamily: 'Yatra One', fontSize: '1.15rem', color: '#f8ebd8', margin: '0 0 6px' }}>
+              📅 {t('blockedDates.title')}
+            </h3>
+            <BlockedDatesPanel
+              blockedDates={vendor.blockedDates || vendor.raw?.blockedDates || []}
+              bookedDates={vendor.bookedDates || vendor.raw?.bookedDates || []}
+              selectable={false}
+            />
+          </div>
         </div>
 
         {/* Previous Works Section: Always render heading; if 0 works, show neutral placeholder */}

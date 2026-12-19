@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import Confetti from '../../shared/components/Confetti.jsx';
 import LocationPopover from '../../shared/components/LocationPopover.jsx';
+import LanguageSwitcher from '../../shared/components/LanguageSwitcher.jsx';
+import CelebrationCarousel from './CelebrationCarousel.jsx';
 import { EVENT_TYPES } from '../dashboard-plan/events.js';
+import { useI18n } from '../../i18n/index.js';
 
 // Sample Hall Cards shown when Section F unlocks upon login
 const UNLOCKED_HALLS = [
@@ -54,6 +57,7 @@ export default function HomePage({
   onStartPlan,
   onUpdateUserLocation
 }) {
+  const { t } = useI18n();
   // Hero rotating events (7 actual events, excluding 'And more')
   const HERO_EVENTS = EVENT_TYPES.filter(e => e.heroRotate !== false);
 
@@ -69,11 +73,6 @@ export default function HomePage({
     decor: currentEvent.split.decor,
     extras: currentEvent.split.extras
   }));
-
-  // Set page title
-  useEffect(() => {
-    document.title = "Utsavora – Plan any event within your budget";
-  }, []);
 
   // Set CSS variable --acc on the root document to sync with the current event
   useEffect(() => {
@@ -130,21 +129,22 @@ export default function HomePage({
           ===================================================================== */}
       <header className="vedika-sticky-header">
         {/* Left: Logo */}
-        <a href="#top" className="vedika-header-logo" aria-label="Utsavora Home">
+        <a href="#top" className="vedika-header-logo" aria-label={t('nav.homeAria')}>
           <span className="vedika-logo-circle" aria-hidden="true" />
           <span className="vedika-logo-title">Utsavora</span>
         </a>
 
         {/* Centre Nav (hidden below 820px) */}
-        <nav className="vedika-header-nav" aria-label="Main navigation">
-          <a href="#types" onClick={(e) => scrollToSection(e, '#types')}>Events</a>
-          <a href="#how" onClick={(e) => scrollToSection(e, '#how')}>How it works</a>
-          <a href="#why" onClick={(e) => scrollToSection(e, '#why')}>Why Utsavora</a>
-          <a href="#love" onClick={(e) => scrollToSection(e, '#love')}>Reviews</a>
+        <nav className="vedika-header-nav" aria-label={t('nav.mainNavAria')}>
+          <a href="#types" onClick={(e) => scrollToSection(e, '#types')}>{t('nav.events')}</a>
+          <a href="#how" onClick={(e) => scrollToSection(e, '#how')}>{t('nav.howItWorks')}</a>
+          <a href="#why" onClick={(e) => scrollToSection(e, '#why')}>{t('nav.whyUtsavora')}</a>
+          <a href="#love" onClick={(e) => scrollToSection(e, '#love')}>{t('nav.reviews')}</a>
         </nav>
 
         {/* Right: Auth Controls */}
         <div className="vedika-header-actions">
+          <LanguageSwitcher />
           {user ? (
             <div className="user-profile-bar">
               <span className="user-avatar-pill" title={user.name}>
@@ -160,15 +160,15 @@ export default function HomePage({
                 className="pill g"
                 onClick={() => onStartPlan && onStartPlan('wedding')}
               >
-                Plan an event
+                {t('nav.planAnEvent')}
               </button>
               <button
                 type="button"
                 className="pill"
                 onClick={onLogout}
-                aria-label="Log out of account"
+                aria-label={t('nav.logOutAria')}
               >
-                Log out
+                {t('common.logOut')}
               </button>
             </div>
           ) : (
@@ -178,14 +178,14 @@ export default function HomePage({
                 className="pill"
                 onClick={() => onOpenAuth('login')}
               >
-                Log in
+                {t('common.logIn')}
               </button>
               <button
                 type="button"
                 className="pill g"
                 onClick={() => onOpenAuth('signup')}
               >
-                Sign up free
+                {t('common.signUpFree')}
               </button>
             </>
           )}
@@ -203,20 +203,20 @@ export default function HomePage({
           {/* HERO LEFT */}
           <div className="hero-left">
             <h1 className="hero-h1">
-              Plan your next
+              {t('hero.headingStart')}
               <span className="rotating-word-viewport" aria-live="polite">
                 <span
                   className={`rotating-word ${animatingWord ? 'sliding-up' : ''}`}
                   style={{ color: currentEvent.color }}
                 >
-                  {currentEvent.word}
+                  {t(`events.${currentEvent.id}.word`) || currentEvent.word}
                 </span>
               </span>
-              without going over budget
+              {t('hero.headingEnd')}
             </h1>
 
             <p className="hero-lead">
-              Tell us your budget. Our AI picks the right hall, catering, decoration, music and cards for you.
+              {t('hero.lead')}
             </p>
 
             <div className="hero-cta-row">
@@ -225,30 +225,30 @@ export default function HomePage({
                 className="cta"
                 onClick={() => onStartPlan ? onStartPlan(currentEvent.id) : onOpenAuth('signup')}
               >
-                Start planning free
+                {t('hero.startPlanning')}
               </button>
               <a
                 href="#how"
                 className="cta ghost how-it-works-btn"
                 onClick={(e) => scrollToSection(e, '#how')}
               >
-                How it works
+                {t('hero.howItWorks')}
               </a>
             </div>
 
             {/* Stats row: 3 items */}
             <div className="hero-stats-row">
               <div className="hero-stat-col">
-                <strong className="stat-number">All states</strong>
-                <span className="stat-label">and cities</span>
+                <strong className="stat-number">{t('common.allStates')}</strong>
+                <span className="stat-label">{t('common.andCities')}</span>
               </div>
               <div className="hero-stat-col">
-                <strong className="stat-number">Rated</strong>
-                <span className="stat-label">and priced</span>
+                <strong className="stat-number">{t('common.rated')}</strong>
+                <span className="stat-label">{t('common.andPriced')}</span>
               </div>
               <div className="hero-stat-col">
-                <strong className="stat-number">One app</strong>
-                <span className="stat-label">for everything</span>
+                <strong className="stat-number">{t('common.oneApp')}</strong>
+                <span className="stat-label">{t('common.forEverything')}</span>
               </div>
             </div>
           </div>
@@ -257,23 +257,23 @@ export default function HomePage({
           <div className="hero-stage-wrap">
             {/* 4 Floating Gold Chips bobbing up/down 14px with slight rotation */}
             <div className="floating-chip chip-top-left" aria-hidden="true">
-              🏛 Hall
+              🏛 {t('common.hall')}
             </div>
             <div className="floating-chip chip-top-right" aria-hidden="true">
-              🍽 Catering
+              🍽 {t('common.catering')}
             </div>
             <div className="floating-chip chip-bottom-left" aria-hidden="true">
-              🎶 Band
+              🎶 {t('common.band')}
             </div>
             <div className="floating-chip chip-bottom-right" aria-hidden="true">
-              💌 Cards
+              💌 {t('common.cards')}
             </div>
 
             {/* Main Stage Card */}
             <div className="stage-main-card">
               <div className="stage-card-header">
-                <h3 className="stage-card-title">{currentEvent.name} plan</h3>
-                <span className="stage-card-sub">Your budget, split by AI</span>
+                <h3 className="stage-card-title">{t('hero.planCardTitle', { event: t(`events.${currentEvent.id}.name`) || currentEvent.name })}</h3>
+                <span className="stage-card-sub">{t('hero.planCardSub')}</span>
               </div>
 
               {/* Big Budget Number in Yatra One */}
@@ -281,7 +281,7 @@ export default function HomePage({
                 className="stage-budget-number"
                 style={{ color: currentEvent.color }}
               >
-                {currentEvent.budget}
+                {t(`events.${currentEvent.id}.budget`) || currentEvent.budget}
               </div>
 
               {/* 34px-high segmented bar */}
@@ -289,7 +289,12 @@ export default function HomePage({
                 className="stage-segmented-bar"
                 key={eventIndex}
                 role="img"
-                aria-label={`Budget split: Catering ${segments.catering}%, Hall ${segments.hall}%, Decor ${segments.decor}%, Extras ${segments.extras}%`}
+                aria-label={t('hero.budgetSplitAria', {
+                  catering: segments.catering,
+                  hall: segments.hall,
+                  decor: segments.decor,
+                  extras: segments.extras
+                })}
               >
                 <div
                   className="bar-segment seg-catering"
@@ -321,25 +326,25 @@ export default function HomePage({
               <div className="stage-legend-grid" aria-hidden="true">
                 <div className="legend-item">
                   <span className="legend-dot dot-catering" />
-                  <span className="legend-name">Catering</span>
+                  <span className="legend-name">{t('common.catering')}</span>
                 </div>
                 <div className="legend-item">
                   <span className="legend-dot dot-hall" />
-                  <span className="legend-name">Hall</span>
+                  <span className="legend-name">{t('common.hall')}</span>
                 </div>
                 <div className="legend-item">
                   <span className="legend-dot dot-decor" />
-                  <span className="legend-name">Decor</span>
+                  <span className="legend-name">{t('common.decor')}</span>
                 </div>
                 <div className="legend-item">
                   <span className="legend-dot dot-extras" />
-                  <span className="legend-name">Extras</span>
+                  <span className="legend-name">{t('common.extras')}</span>
                 </div>
               </div>
 
               {/* Green Tint Box at bottom */}
               <div className="stage-ai-pill">
-                AI matches the best options in your city
+                {t('hero.aiMatchPill')}
               </div>
             </div>
           </div>
@@ -350,74 +355,46 @@ export default function HomePage({
           PART 2 - C) EVENTS SECTION (id="types", centred)
           ===================================================================== */}
       <section className="vedika-section centred-section" id="types">
-        <h2>Every kind of celebration</h2>
+        <h2>{t('carousel.heading')}</h2>
         <p className="sub">
-          Weddings, birthdays, office events, college and school functions, and more, all planned in one place.
+          {t('carousel.subtitle')}
         </p>
 
-        <div className="events-grid">
-          {EVENT_TYPES.map((evt) => {
-            const isYellow = evt.color === '#F2D14B';
-            return (
-              <button
-                type="button"
-                key={evt.id}
-                className="event-card-btn"
-                onClick={() => onOpenAuth('signup')}
-                style={{
-                  '--evt-color': evt.color
-                }}
-                aria-label={`Plan ${evt.name}`}
-              >
-                <div
-                  className="event-icon-box"
-                  style={{
-                    backgroundColor: evt.color,
-                    color: isYellow ? '#3A0A1E' : '#FFFFFF'
-                  }}
-                  aria-hidden="true"
-                >
-                  <span className="event-emoji">{evt.emoji}</span>
-                </div>
-                <span className="event-name-text">{evt.name}</span>
-              </button>
-            );
-          })}
-        </div>
+        <CelebrationCarousel onOpenAuth={onOpenAuth} />
       </section>
 
       {/* =====================================================================
           PART 2 - D) HOW IT WORKS (id="how", centred)
           ===================================================================== */}
       <section className="vedika-section centred-section" id="how">
-        <h2>Four steps to a planned event</h2>
+        <h2>{t('how.heading')}</h2>
         <p className="sub">
-          No calling dozens of vendors. Answer, compare and book.
+          {t('how.subtitle')}
         </p>
 
         <div className="how-steps-grid">
           <div className="step-card">
             <span className="step-number">1</span>
-            <h3>Answer a few questions</h3>
-            <p>Event, budget, guests, dishes and decoration style.</p>
+            <h3>{t('how.s1Title')}</h3>
+            <p>{t('how.s1Desc')}</p>
           </div>
 
           <div className="step-card">
             <span className="step-number">2</span>
-            <h3>AI splits your budget</h3>
-            <p>Food, hall, decor and extras get a fair share.</p>
+            <h3>{t('how.s2Title')}</h3>
+            <p>{t('how.s2Desc')}</p>
           </div>
 
           <div className="step-card">
             <span className="step-number">3</span>
-            <h3>Chat and call in the app</h3>
-            <p>Talk to venues and caterers safely, inside Utsavora.</p>
+            <h3>{t('how.s3Title')}</h3>
+            <p>{t('how.s3Desc')}</p>
           </div>
 
           <div className="step-card">
             <span className="step-number">4</span>
-            <h3>Book with confidence</h3>
-            <p>Lock the date, then add cards, band and decor.</p>
+            <h3>{t('how.s4Title')}</h3>
+            <p>{t('how.s4Desc')}</p>
           </div>
         </div>
       </section>
@@ -426,9 +403,9 @@ export default function HomePage({
           PART 2 - E) WHY UTSAVORA (id="why")
           ===================================================================== */}
       <section className="vedika-section centred-section" id="why">
-        <h2>Why people plan with Utsavora</h2>
+        <h2>{t('why.heading')}</h2>
         <p className="sub">
-          Made for families who want a great event at a fair price.
+          {t('why.subtitle')}
         </p>
 
         <div className="bento-grid">
@@ -436,8 +413,8 @@ export default function HomePage({
           <div className="bento-tile b1-tile">
             <div className="bento-emoji" aria-hidden="true">🤖</div>
             <div className="bento-text">
-              <h3>AI that plans for your budget</h3>
-              <p>Give a budget, get a complete plan with hall, food and decor.</p>
+              <h3>{t('why.b1Title')}</h3>
+              <p>{t('why.b1Desc')}</p>
             </div>
           </div>
 
@@ -445,8 +422,8 @@ export default function HomePage({
           <div className="bento-tile b2-tile">
             <div className="bento-emoji" aria-hidden="true">⭐</div>
             <div className="bento-text">
-              <h3>Ratings and prices</h3>
-              <p>Compare by quality and cost.</p>
+              <h3>{t('why.b2Title')}</h3>
+              <p>{t('why.b2Desc')}</p>
             </div>
           </div>
 
@@ -454,8 +431,8 @@ export default function HomePage({
           <div className="bento-tile b3-tile">
             <div className="bento-emoji" aria-hidden="true">📞</div>
             <div className="bento-text">
-              <h3>In-app chat and call</h3>
-              <p>Everything stays in one place.</p>
+              <h3>{t('why.b3Title')}</h3>
+              <p>{t('why.b3Desc')}</p>
             </div>
           </div>
 
@@ -463,8 +440,8 @@ export default function HomePage({
           <div className="bento-tile b4-tile">
             <div className="bento-emoji" aria-hidden="true">🎨</div>
             <div className="bento-text">
-              <h3>Custom decoration</h3>
-              <p>Low, moderate or high. Make it yours.</p>
+              <h3>{t('why.b4Title')}</h3>
+              <p>{t('why.b4Desc')}</p>
             </div>
           </div>
 
@@ -472,8 +449,8 @@ export default function HomePage({
           <div className="bento-tile b5-tile">
             <div className="bento-emoji" aria-hidden="true">🥁</div>
             <div className="bento-text">
-              <h3>Band and music</h3>
-              <p>Book bands, DJs and more.</p>
+              <h3>{t('why.b5Title')}</h3>
+              <p>{t('why.b5Desc')}</p>
             </div>
           </div>
 
@@ -481,8 +458,8 @@ export default function HomePage({
           <div className="bento-tile b6-tile">
             <div className="bento-emoji" aria-hidden="true">💌</div>
             <div className="bento-text">
-              <h3>Invitation cards, delivered</h3>
-              <p>Pick a design, add your details and order, all in the app.</p>
+              <h3>{t('why.b6Title')}</h3>
+              <p>{t('why.b6Desc')}</p>
             </div>
           </div>
         </div>
@@ -492,9 +469,9 @@ export default function HomePage({
           PART 2 - F) LOCKED PREVIEW
           ===================================================================== */}
       <section className="vedika-section centred-section" id="locked-preview">
-        <h2>See halls and caterers after you sign in</h2>
+        <h2>{t('locked.heading')}</h2>
         <p className="sub">
-          Create a free account to browse rated halls and caterers in your city or any state.
+          {t('locked.subtitle')}
         </p>
 
         <div className="locked-card-container">
@@ -503,30 +480,30 @@ export default function HomePage({
             <>
               <div className="blurred-tiles-grid" aria-hidden="true">
                 <div className="blur-tile tile-grad-1">
-                  <span className="blur-title">Grand Function Hall</span>
+                  <span className="blur-title">{t('locked.tile1')}</span>
                 </div>
                 <div className="blur-tile tile-grad-2">
-                  <span className="blur-title">Catering &amp; Traditional Feasts</span>
+                  <span className="blur-title">{t('locked.tile2')}</span>
                 </div>
                 <div className="blur-tile tile-grad-3">
-                  <span className="blur-title">Floral &amp; Mandapam Decor</span>
+                  <span className="blur-title">{t('locked.tile3')}</span>
                 </div>
                 <div className="blur-tile tile-grad-4">
-                  <span className="blur-title">Band, Shenai &amp; Music</span>
+                  <span className="blur-title">{t('locked.tile4')}</span>
                 </div>
               </div>
 
               {/* Veil on top */}
               <div className="locked-veil">
                 <div className="bobbing-lock" aria-hidden="true">🔒</div>
-                <h3>Sign in to unlock</h3>
-                <p>It takes less than a minute.</p>
+                <h3>{t('locked.veilTitle')}</h3>
+                <p>{t('locked.veilDesc')}</p>
                 <button
                   type="button"
                   className="btn-dark-unlock"
                   onClick={() => onOpenAuth('signup')}
                 >
-                  Create free account
+                  {t('locked.createAccount')}
                 </button>
               </div>
             </>
@@ -567,61 +544,61 @@ export default function HomePage({
           PART 2 - G) REVIEWS (id="love", centred)
           ===================================================================== */}
       <section className="vedika-section centred-section" id="love">
-        <h2>People like you, planning better</h2>
+        <h2>{t('reviews.heading')}</h2>
         <p className="sub">
-          Real stories from families across India.
+          {t('reviews.subtitle')}
         </p>
 
         <div className="reviews-grid">
           {/* Review 1 */}
           <div className="review-card">
             <p className="review-quote">
-              “I gave my budget and got a full plan in minutes. We saved a lot.”
+              {t('reviews.q1')}
             </p>
             <div className="review-author-row">
               <div className="avatar-circle" style={{ backgroundColor: '#B5173B' }}>
                 R
               </div>
-              <span className="author-name">Ravi, wedding</span>
+              <span className="author-name">{t('reviews.a1')}</span>
             </div>
           </div>
 
           {/* Review 2 */}
           <div className="review-card">
             <p className="review-quote">
-              “Chatting inside the app made comparing caterers so easy.”
+              {t('reviews.q2')}
             </p>
             <div className="review-author-row">
               <div className="avatar-circle" style={{ backgroundColor: '#2F7D5B' }}>
                 L
               </div>
-              <span className="author-name">Lakshmi, housewarming</span>
+              <span className="author-name">{t('reviews.a2')}</span>
             </div>
           </div>
 
           {/* Review 3 */}
           <div className="review-card">
             <p className="review-quote">
-              “Booked our office annual day hall and food in one evening.”
+              {t('reviews.q3')}
             </p>
             <div className="review-author-row">
               <div className="avatar-circle" style={{ backgroundColor: '#6B1230' }}>
                 S
               </div>
-              <span className="author-name">Suresh, corporate</span>
+              <span className="author-name">{t('reviews.a3')}</span>
             </div>
           </div>
 
           {/* Review 4: Educational Added */}
           <div className="review-card">
             <p className="review-quote">
-              “Our college annual day hall, sound and snacks were sorted in one evening.”
+              {t('reviews.q4')}
             </p>
             <div className="review-author-row">
               <div className="avatar-circle" style={{ backgroundColor: '#2F7D5B' }}>
                 P
               </div>
-              <span className="author-name">Principal Prasad, college fest</span>
+              <span className="author-name">{t('reviews.a4')}</span>
             </div>
           </div>
         </div>
@@ -632,14 +609,14 @@ export default function HomePage({
           ===================================================================== */}
       <section className="cta-band-wrapper">
         <div className="cta-band-box">
-          <h2>Your event. Your budget. Sorted.</h2>
-          <p>Join free and get your first plan today.</p>
+          <h2>{t('ctaBand.heading')}</h2>
+          <p>{t('ctaBand.subtitle')}</p>
           <button
             type="button"
             className="cta"
             onClick={() => onStartPlan ? onStartPlan('wedding') : onOpenAuth('signup')}
           >
-            Sign up free
+            {t('ctaBand.button')}
           </button>
         </div>
       </section>
@@ -649,7 +626,7 @@ export default function HomePage({
           ===================================================================== */}
       <footer className="vedika-home-footer">
         <p>
-          &copy; {new Date().getFullYear()} Utsavora &middot; Plan any event within your budget. All rights reserved.
+          {t('footer.copyright', { year: new Date().getFullYear() })}
         </p>
       </footer>
     </div>

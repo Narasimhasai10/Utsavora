@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './shared/components/ErrorBoundary.jsx';
+import { I18nProvider } from './i18n/index.js';
 import './index.css';
 
 // Window error & unhandledrejection fallback handler
@@ -44,9 +45,11 @@ if (rootEl) {
   }
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
+      <I18nProvider>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </I18nProvider>
     </React.StrictMode>
   );
 }

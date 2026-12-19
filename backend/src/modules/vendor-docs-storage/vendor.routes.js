@@ -2,10 +2,13 @@ import { Router } from "express";
 import path from "node:path";
 import { prisma } from "../../utils/prisma.js";
 import { requireAuth, requireRole } from "../auth-users-admin/auth.middleware.js";
+import { deleteAccountPermanently } from "../auth-users-admin/accountDeletion.js";
 import { revenueService } from "./revenue.service.js";
 import { config } from "../../config.js";
 import { storageAdapter } from "../../adapters/storage/index.js";
 import { uploadPhoto, getMagicMime, ALLOWED_PHOTO_MIMES } from "./upload.middleware.js";
+import { validateAmenitiesList } from "./amenities.js";
+import { findCancellationAlternatives } from "../planner-bookings-pay/cancellationAlternatives.js";
 
 let sharp = null;
 try {
@@ -134,6 +137,19 @@ router.put("/profile", async (req, res, next) => {
     }
 
     res.json({ data: { message: "Profile updated successfully" } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/v1/vendor/me - Permanently delete authenticated vendor account & all data
+router.delete("/me", async (req, res, next) => {
+  try {
+    if (req.user.role !== "vendor") {
+      return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only vendor accounts can be deleted here." } });
+    }
+    const result = await deleteAccountPermanently(req.user.id);
+    res.json({ success: true, data: result, message: "Vendor account permanently deleted." });
   } catch (err) {
     next(err);
   }
@@ -276,6 +292,12 @@ router.post("/branches", async (req, res, next) => {
       return res.status(400).json({ error: { message: "kind, name, and city are required" } });
     }
 
+    const amenityCheck = validateAmenitiesList(amenities);
+    if (!amenityCheck.valid) {
+      return res.status(400).json({ error: amenityCheck.error });
+    }
+    const cleanAmenities = amenityCheck.amenities;
+
     // Resolve or create City
     let cityRecord = await prisma.city.findFirst({
       where: { city: { equals: city } }
@@ -304,7 +326,7 @@ router.post("/branches", async (req, res, next) => {
         lat: lat ? parseFloat(lat) : null,
         lon: lon ? parseFloat(lon) : null,
         status: "under_review",
-        amenities: JSON.stringify(amenities),
+        amenities: JSON.stringify(cleanAmenities),
         hallDetails: kind === "hall" && hallDetails ? {
           create: {
             capacity: parseInt(hallDetails.capacity) || 500,
@@ -366,6 +388,15 @@ router.put("/branches/:id", async (req, res, next) => {
       catererDetails
     } = req.body;
 
+    let cleanAmenitiesToSave;
+    if (amenities !== undefined) {
+      const amenityCheck = validateAmenitiesList(amenities);
+      if (!amenityCheck.valid) {
+        return res.status(400).json({ error: amenityCheck.error });
+      }
+      cleanAmenitiesToSave = JSON.stringify(amenityCheck.amenities);
+    }
+
     const updated = await prisma.branch.update({
       where: { id },
       data: {
@@ -374,7 +405,7 @@ router.put("/branches/:id", async (req, res, next) => {
         addressLine: addressLine || undefined,
         area: area || undefined,
         pincode: pincode || undefined,
-        amenities: amenities ? JSON.stringify(amenities) : undefined
+        amenities: cleanAmenitiesToSave
       }
     });
 
@@ -987,14 +1018,107 @@ router.get("/bookings", async (req, res, next) => {
 router.put("/bookings/:id/status", async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, reason } = req.body;
 
     const booking = await prisma.booking.findUnique({
-      where: { id }
+      where: { id },
+      include: {
+        payments: { where: { status: "paid" } },
+        branch: {
+          include: {
+            city: true,
+            hallDetails: true,
+            plateRates: true
+          }
+        }
+      }
     });
 
     if (!booking || (booking.vendorId !== req.user.id && req.user.role !== "admin")) {
       return res.status(404).json({ error: { message: "Booking not found" } });
+    }
+
+    const isCancelling = status === "cancelled_by_vendor" || status === "cancelled";
+    const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+
+    if (isCancelling) {
+      if (trimmedReason.length < 10 || trimmedReason.length > 300) {
+        return res.status(400).json({
+          error: {
+            code: "CANCEL_REASON_REQUIRED",
+            message: "Cancellation reason is required and must be between 10 and 300 characters."
+          }
+        });
+      }
+
+      const finalStatus = "cancelled_by_vendor";
+      const totalPaid = (booking.payments || []).reduce((sum, p) => sum + p.amount, 0);
+      const refundAmount = Math.round(totalPaid);
+
+      const updated = await prisma.$transaction(async (tx) => {
+        await tx.bookingDate.updateMany({
+          where: { bookingId: id },
+          data: { isActive: false, activeKey: null }
+        });
+
+        let paymentStatus = booking.paymentStatus;
+        if (refundAmount > 0 && booking.payments.length > 0) {
+          paymentStatus = "refund_pending";
+          await tx.refund.create({
+            data: {
+              paymentId: booking.payments[0].id,
+              bookingId: booking.id,
+              amount: refundAmount,
+              status: "initiated",
+              reason: trimmedReason
+            }
+          });
+        }
+
+        return await tx.booking.update({
+          where: { id },
+          data: {
+            status: finalStatus,
+            paymentStatus,
+            cancelReason: trimmedReason,
+            cancelledAt: new Date(),
+            holdExpiresAt: null
+          }
+        });
+      });
+
+      try {
+        const { alternatives, relaxed } = await findCancellationAlternatives(booking, { prisma });
+        const aiAlert = {
+          bookingId: updated.id,
+          bookingCode: booking.code,
+          branchId: booking.branchId,
+          branchName: booking.branch?.name || "Vendor",
+          kind: booking.kind,
+          city: booking.branch?.city?.city || "",
+          eventDate: booking.startDate,
+          endDate: booking.endDate,
+          guests: booking.guests,
+          originalPrice: booking.subtotal,
+          reason: trimmedReason,
+          alternatives,
+          relaxed,
+          createdAt: new Date().toISOString()
+        };
+        await prisma.notification.create({
+          data: {
+            userId: booking.userId,
+            type: "ai_vendor_cancelled",
+            title: `Booking ${booking.code} cancelled by vendor`,
+            body: JSON.stringify(aiAlert),
+            readAt: null
+          }
+        });
+      } catch {
+        // Non-fatal
+      }
+
+      return res.json({ data: updated });
     }
 
     const updated = await prisma.booking.update({

@@ -1,6 +1,8 @@
 import React from 'react';
+import { I18nContext } from '../../i18n/I18nContext.jsx';
 
 export default class ErrorBoundary extends React.Component {
+  static contextType = I18nContext;
   constructor(props) {
     super(props);
     this.state = { hasError: false, error: null, errorInfo: null };
@@ -30,6 +32,7 @@ export default class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      const t = this.context?.t || ((k) => k);
       return (
         <div
           style={{
@@ -63,7 +66,7 @@ export default class ErrorBoundary extends React.Component {
                 margin: '0 0 10px'
               }}
             >
-              Something went wrong on this page
+              {t('errorBoundary.title')}
             </h2>
             <p
               style={{
@@ -73,7 +76,7 @@ export default class ErrorBoundary extends React.Component {
                 margin: '0 0 28px'
               }}
             >
-              We encountered an unexpected issue while loading this view. You can return to the previous screen or reload the application.
+              {t('errorBoundary.desc')}
             </p>
             <div
               style={{
@@ -97,7 +100,7 @@ export default class ErrorBoundary extends React.Component {
                   cursor: 'pointer'
                 }}
               >
-                Go back
+                {t('errorBoundary.goBack')}
               </button>
               <button
                 type="button"
@@ -114,7 +117,7 @@ export default class ErrorBoundary extends React.Component {
                   boxShadow: '0 4px 14px rgba(232, 184, 74, 0.3)'
                 }}
               >
-                Reload
+                {t('errorBoundary.reload')}
               </button>
             </div>
           </div>

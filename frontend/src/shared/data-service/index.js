@@ -204,7 +204,41 @@ const authDomain = {
 
   updateUserProfile: async (phone, profile) => Promise.resolve(store.updateUserProfile(phone, profile)),
   changeUserPassword: async (phone, oldPass, newPass) => Promise.resolve(store.changeUserPassword(phone, oldPass, newPass)),
-  changeVendorPassword: async (username, oldPass, newPass) => Promise.resolve(store.changeVendorPassword(username, oldPass, newPass))
+  changeVendorPassword: async (username, oldPass, newPass) => Promise.resolve(store.changeVendorPassword(username, oldPass, newPass)),
+
+  deleteUserAccount: async (phone) => {
+    if (isLive()) {
+      try {
+        await api.auth.deleteUserAccount();
+      } catch (err) {
+        return { success: false, error: err.message || 'Failed to delete account.' };
+      }
+    }
+    store.deleteUserAccountLocal(phone);
+    sessionDomain.clear();
+    safeStorage.removeItem('utsavora_access_token');
+    safeStorage.removeItem('utsavora_refresh_token');
+    safeStorage.removeItem('vedika_access_token');
+    safeStorage.removeItem('vedika_refresh_token');
+    return { success: true };
+  },
+
+  deleteVendorAccount: async (username) => {
+    if (isLive()) {
+      try {
+        await api.auth.deleteVendorAccount();
+      } catch (err) {
+        return { success: false, error: err.message || 'Failed to delete account.' };
+      }
+    }
+    store.deleteVendorAccountLocal(username);
+    sessionDomain.clear();
+    safeStorage.removeItem('utsavora_access_token');
+    safeStorage.removeItem('utsavora_refresh_token');
+    safeStorage.removeItem('vedika_access_token');
+    safeStorage.removeItem('vedika_refresh_token');
+    return { success: true };
+  }
 };
 
 // ==========================================
@@ -848,6 +882,8 @@ export const confirmVendorBooking = vendorBookingsDomain.confirmVendorBooking;
 
 export const updateVendorProfile = vendorProfileDomain.updateVendorProfile;
 export const addVendorWarning = vendorProfileDomain.addVendorWarning;
+export const deleteUserAccount = authDomain.deleteUserAccount;
+export const deleteVendorAccount = authDomain.deleteVendorAccount;
 
 // Photo Management Methods
 export const uploadBranchPhotos = async (branchId, files, onProgress) => {

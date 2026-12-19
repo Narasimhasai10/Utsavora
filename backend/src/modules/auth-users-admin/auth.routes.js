@@ -9,6 +9,7 @@ import { authLimiter } from './rateLimit.middleware.js';
 import { createAuditLog } from '../../utils/audit.js';
 import { uploadPhoto, saveUploadedFile } from '../vendor-docs-storage/upload.middleware.js';
 import { verifyDocument } from '../vendor-docs-storage/documentVerifier.js';
+import { deleteAccountPermanently } from './accountDeletion.js';
 
 const router = express.Router();
 
@@ -504,6 +505,21 @@ router.post('/me/photo', requireAuth, uploadPhoto.single('photo'), async (req, r
     });
 
     res.json({ success: true, photoFileId: fileRec.id, url: `/api/v1/files/${fileRec.id}` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 12. Delete Authenticated Caller's Own Account (User or Vendor)
+router.delete('/me', requireAuth, async (req, res, next) => {
+  try {
+    if (req.user.role === 'admin') {
+      return res.status(403).json({
+        error: { code: 'FORBIDDEN', message: 'Admin accounts cannot be deleted from this endpoint.' }
+      });
+    }
+    const result = await deleteAccountPermanently(req.user.id);
+    res.json({ success: true, data: result, message: 'Account permanently deleted.' });
   } catch (err) {
     next(err);
   }

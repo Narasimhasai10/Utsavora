@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import LanguageSwitcher from '../../shared/components/LanguageSwitcher.jsx';
+import { useI18n } from '../../i18n/index.js';
 
 export default function VendorHeader({
   vendor,
@@ -7,6 +9,7 @@ export default function VendorHeader({
   hasNewBookings = false,
   onLogout
 }) {
+  const { t } = useI18n();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(0);
 
@@ -20,17 +23,17 @@ export default function VendorHeader({
   const avatarLetter = vendorName.charAt(0).toUpperCase();
 
   const navItems = [
-    { id: 'halls', label: '➕ Add function halls', href: '#/v/halls' },
-    { id: 'details', label: '🖼 Update hall details', href: '#/v/details' },
-    { id: 'bookings', label: '📅 Manage bookings', href: '#/v/bookings', hasDot: Boolean(hasNewBookings) },
-    { id: 'requests', label: '💬 Customer requests', href: '#/v/requests', badge: unreadRequestsCount > 0 ? unreadRequestsCount : 0 },
-    { id: 'revenue', label: '📈 Track revenue', href: '#/v/revenue' }
+    { id: 'halls', label: `➕ ${t('nav.addHalls')}`, href: '#/v/halls' },
+    { id: 'details', label: `🖼 ${t('nav.updateHallDetails')}`, href: '#/v/details' },
+    { id: 'bookings', label: `📅 ${t('nav.manageBookings')}`, href: '#/v/bookings', hasDot: Boolean(hasNewBookings) },
+    { id: 'requests', label: `💬 ${t('nav.customerRequests')}`, href: '#/v/requests', badge: unreadRequestsCount > 0 ? unreadRequestsCount : 0 },
+    { id: 'revenue', label: `📈 ${t('nav.trackRevenue')}`, href: '#/v/revenue' }
   ];
 
   const profileMenuItems = [
-    { id: 'profile', label: '✏ Edit details', href: '#/v/profile' },
-    { id: 'bookings', label: '📅 All bookings', href: '#/v/bookings' },
-    { id: 'logout', label: '↩ Log out', isLogout: true }
+    { id: 'profile', label: `✏ ${t('common.editDetails')}`, href: '#/v/profile' },
+    { id: 'bookings', label: `📅 ${t('nav.allBookings')}`, href: '#/v/bookings' },
+    { id: 'logout', label: `↩ ${t('common.logOut')}`, isLogout: true }
   ];
 
   // Close profile dropdown on outside click
@@ -128,12 +131,13 @@ export default function VendorHeader({
               letterSpacing: '0.5px'
             }}
           >
-            Vendor
+            {t('nav.vendorBadge')}
           </span>
         </a>
 
-        {/* RIGHT: Avatar / Profile Menu */}
-        <div style={{ position: 'relative' }}>
+        {/* RIGHT: Language Switcher + Avatar / Profile Menu */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
+          <LanguageSwitcher />
           <div
             ref={avatarRef}
             role="button"
@@ -152,7 +156,7 @@ export default function VendorHeader({
             aria-haspopup="true"
             aria-expanded={showProfileMenu}
             title={vendorName}
-            aria-label="Vendor profile menu"
+            aria-label={t('nav.vendorProfileMenu')}
             style={{
               width: '36px',
               height: '36px',
@@ -253,7 +257,7 @@ export default function VendorHeader({
                       borderRadius: '4px'
                     }}
                   >
-                    ✓ Verified Partner
+                    ✓ {t('nav.verifiedPartner')}
                   </span>
                 </div>
               </div>
@@ -300,7 +304,7 @@ export default function VendorHeader({
 
       {/* Top Navigation Bar: Horizontally scrollable on small screens */}
       <nav
-        aria-label="Vendor Portal Navigation"
+        aria-label={t('nav.vendorNavAria')}
         style={{
           display: 'flex',
           gap: '8px',
@@ -345,7 +349,7 @@ export default function VendorHeader({
                     background: 'var(--leaf)',
                     boxShadow: '0 0 4px #2F7D5B'
                   }}
-                  title="New booking"
+                  title={t('nav.newBooking')}
                 />
               )}
               {/* Badge for unread requests */}

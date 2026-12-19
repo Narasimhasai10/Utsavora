@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { formatINR, formatLakhCrore } from './engine/budgetEngine.js';
 import dummyVendors from '../../shared/data/dummyVendors.json' with { type: 'json' };
+import { useI18n, translateCity } from '../../i18n/index.js';
 
 export default function PlanResult({
   planData,
@@ -9,6 +10,7 @@ export default function PlanResult({
   onIncreaseBudget,
   onSwitchCity
 }) {
+  const { t, lang } = useI18n();
   const {
     floor,
     ceiling,
@@ -139,10 +141,10 @@ export default function PlanResult({
           ===================================================================== */}
       <div className="plan-result-header">
         <h1 className="plan-result-title">
-          {eventDisplayName} plan for {city}
+          {t('planner.resultTitle')} — {translateCity(city, lang)}
         </h1>
         <p className="plan-result-sub">
-          Your budget, split by AI
+          {t('planner.budgetSplit')}
         </p>
 
         {/* Big Budget Number in Yatra One */}
@@ -150,7 +152,7 @@ export default function PlanResult({
           {formatINR(budget)}
         </div>
         <div style={{ marginTop: '6px', fontSize: '0.92rem', color: 'var(--muted)' }}>
-          Usable budget: <strong style={{ color: 'var(--text)' }}>{formatINR(planData.usableBudget || budget * 0.9)}</strong> (90%) &middot; Reserve buffer: <strong style={{ color: 'var(--leaf)' }}>{formatINR(planData.contingencyBuffer || budget * 0.1)}</strong> (10%)
+          {t('planner.usableBudget')}: <strong style={{ color: 'var(--text)' }}>{formatINR(planData.usableBudget || budget * 0.9)}</strong> (90%) &middot; {t('planner.contingencyBuffer')}: <strong style={{ color: 'var(--leaf)' }}>{formatINR(planData.contingencyBuffer || budget * 0.1)}</strong>
         </div>
 
         {/* 34px Segmented Split Bar with Legend */}

@@ -102,10 +102,6 @@ h1, h2, h3, h4, .font-heading, .stat-number, .step-number {
   .floating-chip,
   .bobbing-lock,
   .confetti-piece,
-  .diya-flame-layer,
-  .diya-halo,
-  .spark-particle,
-  .smoke-wisp,
   .dot-bounce,
   .bar-segment {
     animation: none !important;
@@ -664,3 +660,110 @@ button, input, select, textarea {
   color: var(--text);
 }
 
+
+/* ==========================================================================
+   LANGUAGE SWITCHER (English, తెలుగు, हिन्दी) & SCRIPT FALLBACK FONTS
+   ========================================================================== */
+html[lang="te"] {
+  --font-heading: 'Yatra One', 'Noto Serif Telugu', 'Noto Sans Telugu', Georgia, serif;
+  --font-body: 'Hind', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+}
+
+html[lang="hi"] {
+  --font-heading: 'Yatra One', 'Noto Serif Devanagari', 'Noto Sans Devanagari', Georgia, serif;
+  --font-body: 'Hind', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+}
+
+html[lang="te"] body,
+html[lang="hi"] body {
+  line-height: 1.65;
+}
+
+html[lang="te"] h1,
+html[lang="te"] h2,
+html[lang="te"] h3,
+html[lang="te"] h4,
+html[lang="hi"] h1,
+html[lang="hi"] h2,
+html[lang="hi"] h3,
+html[lang="hi"] h4 {
+  line-height: 1.28;
+}
+
+.lang-switcher-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.lang-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lang-switcher-caret {
+  font-size: 0.72rem;
+  opacity: 0.9;
+}
+
+.lang-switcher-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 140px;
+  background: #2a141e;
+  border: 1.5px solid rgba(232, 184, 74, 0.45);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lang-switcher-option {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-family: var(--font-body);
+  color: #ffe7b0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.lang-switcher-option:hover,
+.lang-switcher-option:focus,
+.lang-switcher-option.is-focused {
+  background: #4e1830;
+  color: #ffe7b0;
+  outline: none;
+}
+
+.lang-switcher-option:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+/* Keep header actions wrapping gracefully on narrow viewports with longer scripts */
+@media (max-width: 600px) {
+  .vedika-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .lang-switcher-btn {
+    padding: 6px 10px;
+    font-size: 0.84rem;
+  }
+}

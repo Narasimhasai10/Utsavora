@@ -1,5 +1,6 @@
 import React from 'react';
 import SafeImage from '../../shared/components/SafeImage.jsx';
+import { useI18n, translateCity } from '../../i18n/index.js';
 
 export default function DashboardVendorsCatalog({
   userCity,
@@ -29,11 +30,12 @@ export default function DashboardVendorsCatalog({
   onOpenChat,
   onOpenBook
 }) {
+  const { t, lang } = useI18n();
   return (
     <>
       <div className="bar" style={{ marginTop: '36px' }}>
-              <h2>Picked for you in {userCity}</h2>
-              <div className="tabs" role="tablist" aria-label="Vendor categories">
+              <h2>{t('dashboard.pickedForYou', { city: translateCity(userCity, lang) })}</h2>
+              <div className="tabs" role="tablist" aria-label={t('dashboard.vendorCategories')}>
                 {Object.keys(TAB_CONFIG).map((k) => (
                   <button
                     key={k}
@@ -59,7 +61,7 @@ export default function DashboardVendorsCatalog({
               <div style={{ position: 'relative', flex: 1 }}>
                 <input
                   type="text"
-                  placeholder={`Search ${TAB_CONFIG[lowerActiveTab]?.label.toLowerCase()} by name, area or keyword...`}
+                  placeholder={t('dashboard.searchPlaceholder')}
                   value={lowerSearchQuery}
                   onChange={(e) => setLowerSearchQuery(e.target.value)}
                   className="vedika-input"
@@ -72,7 +74,7 @@ export default function DashboardVendorsCatalog({
                     color: '#f8ebd8',
                     fontSize: '0.93rem'
                   }}
-                  aria-label="Search vendors"
+                  aria-label={t('dashboard.searchVendorsAria')}
                 />
               </div>
               {lowerSearchQuery && (
@@ -99,25 +101,25 @@ export default function DashboardVendorsCatalog({
             {/* Price Tier Filters & Place Filter */}
             <div className="filters" style={{ marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', position: 'relative' }}>
               <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: '0.9rem' }}>Price tier:</span>
-              {['All', 'Budget', 'Mid-range', 'Premium'].map((t) => (
+              {['All', 'Budget', 'Mid-range', 'Premium'].map((tier) => (
                 <button
-                  key={t}
+                  key={tier}
                   type="button"
                   className="f"
-                  aria-pressed={tierFilter === t}
-                  onClick={() => setTierFilter(t)}
+                  aria-pressed={tierFilter === tier}
+                  onClick={() => setTierFilter(tier)}
                   style={{
                     padding: '4px 12px',
                     borderRadius: '99px',
-                    border: `1.5px solid ${tierFilter === t ? 'var(--gold)' : 'var(--line)'}`,
-                    background: tierFilter === t ? 'var(--gold)' : 'transparent',
-                    color: tierFilter === t ? '#3A0A1E' : '#f8ebd8',
-                    fontWeight: tierFilter === t ? 700 : 500,
+                    border: `1.5px solid ${tierFilter === tier ? 'var(--gold)' : 'var(--line)'}`,
+                    background: tierFilter === tier ? 'var(--gold)' : 'transparent',
+                    color: tierFilter === tier ? '#3A0A1E' : '#f8ebd8',
+                    fontWeight: tierFilter === tier ? 700 : 500,
                     fontSize: '0.85rem',
                     cursor: 'pointer'
                   }}
                 >
-                  {t}
+                  {tier}
                 </button>
               ))}
     
@@ -418,11 +420,36 @@ export default function DashboardVendorsCatalog({
                       <div className="meta">
                         <span className="star" style={{ color: '#D99A00', fontWeight: 700 }}>★ {vendor.rating}</span>
                         <span style={{ color: 'var(--muted)' }}>
-                          {vendor.city} {vendor.capacity ? `· Capacity ${vendor.capacity}` : ''}
-                          {vendor.type === 'hall' && vendor.isAC != null ? ` · ${vendor.isAC ? 'AC Hall' : 'Non-AC'}` : ''}
+                          {translateCity(vendor.city, lang)} {vendor.capacity ? `· ${vendor.capacity}` : ''}
+                          {vendor.type === 'hall' && vendor.isAC != null ? ` · ${vendor.isAC ? t('planner.ac') : t('planner.nonAc')}` : ''}
                           {vendor.type === 'caterer' && vendor.vegInfo ? ` · ${vendor.vegInfo}` : ''}
                         </span>
                       </div>
+
+                      {Array.isArray(vendor.amenities || vendor.raw?.amenities) && (vendor.amenities || vendor.raw?.amenities).length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', margin: '6px 0 4px' }}>
+                          {(vendor.amenities || vendor.raw?.amenities).slice(0, 5).map((am, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                background: 'rgba(255, 231, 176, 0.08)',
+                                border: '1px solid var(--line)',
+                                color: '#f8ebd8',
+                                fontSize: '0.7rem',
+                                padding: '2px 7px',
+                                borderRadius: '99px'
+                              }}
+                            >
+                              {am}
+                            </span>
+                          ))}
+                          {(vendor.amenities || vendor.raw?.amenities).length > 5 && (
+                            <span style={{ fontSize: '0.7rem', color: 'var(--muted)', padding: '2px 4px' }}>
+                              +{(vendor.amenities || vendor.raw?.amenities).length - 5}
+                            </span>
+                          )}
+                        </div>
+                      )}
     
                       <div className="pr">
                         {vendor.priceDisplay} <small>{vendor.subtext}</small>

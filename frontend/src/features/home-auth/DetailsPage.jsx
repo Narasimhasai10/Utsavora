@@ -1,13 +1,18 @@
 import React, { useState, useRef } from 'react';
 import LocationSelector from '../../shared/components/LocationSelector.jsx';
-import { updateUserProfile, changeUserPassword, isPhoneTaken } from '../../shared/data-service/index.js';
+import DeleteAccountModal from '../../shared/components/DeleteAccountModal.jsx';
+import { updateUserProfile, changeUserPassword, isPhoneTaken, deleteUserAccount } from '../../shared/data-service/index.js';
+import { useI18n, translateCity, translateState } from '../../i18n/index.js';
 
 export default function DetailsPage({
   user,
   onBack,
-  onUserUpdated
+  onUserUpdated,
+  onAccountDeleted
 }) {
+  const { t, lang } = useI18n();
   const [isEditing, setIsEditing] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   // Form State
@@ -230,10 +235,10 @@ export default function DetailsPage({
           onClick={onBack}
           style={{ background: 'transparent', border: 0, fontSize: '1.2rem', cursor: 'pointer', color: '#f8ebd8' }}
         >
-          ← Back
+          ← {t('common.back').replace(/^←\s*/, '')}
         </button>
         <h1 style={{ fontFamily: 'Yatra One', fontSize: '1.6rem', color: '#f8ebd8', margin: 0 }}>
-          Your details
+          {t('details.title')}
         </h1>
         <div style={{ width: '40px' }} />
       </div>
@@ -265,9 +270,9 @@ export default function DetailsPage({
           </div>
 
           <div>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#f8ebd8' }}>Profile Photo</div>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#f8ebd8' }}>{t('details.profilePhoto')}</div>
             <div style={{ fontSize: '0.85rem', color: 'var(--muted)', margin: '4px 0 10px' }}>
-              Upload your photo to personalize your Utsavora experience.
+              {t('details.profilePhotoSub')}
             </div>
 
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -291,7 +296,7 @@ export default function DetailsPage({
                   cursor: 'pointer'
                 }}
               >
-                Change photo
+                {t('details.changePhoto')}
               </button>
 
               {photo && (
@@ -308,7 +313,7 @@ export default function DetailsPage({
                     cursor: 'pointer'
                   }}
                 >
-                  Remove photo
+                  {t('details.removePhoto')}
                 </button>
               )}
             </div>
@@ -316,7 +321,7 @@ export default function DetailsPage({
         </div>
 
         {/* Read-Only or Editable Form */}
-        <form onSubmit={handleSaveDetails} noValidate>
+        <form onSubmit={handleSaveDetails} noValidate className={isEditing ? 'utsv-edit-details-form' : undefined}>
           {errors.general && (
             <div style={{ color: 'var(--rose)', marginBottom: '14px', fontSize: '0.9rem' }}>
               ⚠️ {errors.general}
@@ -326,7 +331,7 @@ export default function DetailsPage({
           {/* Full Name */}
           <div className="row" style={{ marginBottom: '16px' }}>
             <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>
-              Full name
+              {t('details.fullName')}
             </label>
             {isEditing ? (
               <input
@@ -346,7 +351,7 @@ export default function DetailsPage({
           {/* Mobile Number */}
           <div className="row" style={{ marginBottom: '16px' }}>
             <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>
-              Mobile number
+              {t('details.mobileNumber')}
             </label>
             {isEditing ? (
               <div>
@@ -379,7 +384,7 @@ export default function DetailsPage({
           {/* Email Address */}
           <div className="row" style={{ marginBottom: '16px' }}>
             <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>
-              Email address
+              {t('details.emailAddress')}
             </label>
             {isEditing ? (
               <input
@@ -399,7 +404,7 @@ export default function DetailsPage({
           {/* UPI ID */}
           <div className="row" style={{ marginBottom: '16px' }}>
             <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>
-              UPI ID (Optional)
+              {t('details.upiOptional')}
             </label>
             {isEditing ? (
               <input
@@ -420,7 +425,7 @@ export default function DetailsPage({
           {/* Location & Address */}
           <div className="row" style={{ marginBottom: '24px' }}>
             <label style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>
-              Your location
+              {t('details.yourLocation')}
             </label>
             {isEditing ? (
               <div style={{ border: '1px solid var(--line)', borderRadius: '12px', padding: '14px', background: 'var(--bg)' }}>
@@ -432,7 +437,7 @@ export default function DetailsPage({
               </div>
             ) : (
               <div style={{ padding: '10px 14px', background: 'var(--bg)', borderRadius: '10px', fontWeight: 600 }}>
-                📍 {location.city}, {location.state} {location.pincode ? `(${location.pincode})` : ''}
+                📍 {translateCity(location.city, lang)}, {translateState(location.state, lang)} {location.pincode ? `(${location.pincode})` : ''}
               </div>
             )}
           </div>
@@ -441,16 +446,16 @@ export default function DetailsPage({
           {isEditing && (
             <div style={{ borderTop: '1px dashed var(--line)', paddingTop: '20px', marginBottom: '24px' }}>
               <h3 style={{ fontSize: '1.05rem', color: '#f8ebd8', marginBottom: '12px' }}>
-                Change password (optional)
+                {t('details.changePasswordTitle')}
               </h3>
 
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Current password</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('details.currentPassword')}</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type={showCurrentPassword ? 'text' : 'password'}
                     value={currentPassword}
-                    placeholder="Enter current password"
+                    placeholder={t('details.currentPasswordPlaceholder')}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--line)' }}
                   />
@@ -462,12 +467,12 @@ export default function DetailsPage({
               </div>
 
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>New password</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('details.newPassword')}</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
-                    placeholder="Min 8 chars with letter & number"
+                    placeholder={t('details.newPasswordPlaceholder')}
                     onChange={(e) => setNewPassword(e.target.value)}
                     style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--line)' }}
                   />
@@ -487,11 +492,11 @@ export default function DetailsPage({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>Confirm new password</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('details.confirmNewPassword')}</label>
                 <input
                   type="password"
                   value={confirmPassword}
-                  placeholder="Repeat new password"
+                  placeholder={t('details.repeatNewPassword')}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--line)' }}
                 />
@@ -517,7 +522,7 @@ export default function DetailsPage({
                   cursor: 'pointer'
                 }}
               >
-                ✏ Edit details
+                {t('details.editDetails')}
               </button>
             ) : (
               <>
@@ -533,7 +538,7 @@ export default function DetailsPage({
                     cursor: 'pointer'
                   }}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -550,13 +555,46 @@ export default function DetailsPage({
                     boxShadow: '0 0 0 3px rgba(232, 184, 74, 0.4)'
                   }}
                 >
-                  Save changes
+                  {t('common.saveChanges')}
                 </button>
               </>
             )}
           </div>
         </form>
+
+        {/* Danger Zone: Delete Account */}
+        <div style={{ borderTop: '1px solid var(--line)', marginTop: '28px', paddingTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            onClick={() => setDeleteModalOpen(true)}
+            style={{
+              padding: '10px 20px',
+              borderRadius: '12px',
+              border: '1.5px solid var(--rose, #B5173B)',
+              background: 'transparent',
+              color: 'var(--rose, #B5173B)',
+              fontWeight: 600,
+              fontSize: '0.92rem',
+              cursor: 'pointer'
+            }}
+          >
+            {t('common.deleteAccount')}
+          </button>
+        </div>
       </div>
+
+      <DeleteAccountModal
+        isOpen={deleteModalOpen}
+        accountLabel="your account"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={async () => {
+          const res = await deleteUserAccount(user?.phone);
+          if (!res.success) return res;
+          setDeleteModalOpen(false);
+          if (onAccountDeleted) onAccountDeleted();
+          return { success: true };
+        }}
+      />
     </div>
   );
 }

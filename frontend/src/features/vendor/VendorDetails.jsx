@@ -7,6 +7,7 @@ import {
   deleteVendorPreviousWork
 } from '../../shared/data-service/index.js';
 import PhotoUploader from '../dashboard-plan/PhotoUploader.jsx';
+import CustomAmenitiesEditor from '../../shared/components/CustomAmenitiesEditor.jsx';
 import { resolvePhotoUrls } from '../../shared/utils/photos.js';
 import { VENDOR_CONFIG } from '../dashboard-plan/engine/config.js';
 
@@ -521,6 +522,11 @@ export default function VendorDetails({ vendor, onNavigate }) {
                   );
                 })}
               </div>
+              <CustomAmenitiesEditor
+                fixedAmenities={AVAILABLE_AMENITIES}
+                amenities={branchDetails.amenities}
+                onChange={(next) => setBranchDetails((prev) => ({ ...prev, amenities: next }))}
+              />
             </div>
           </div>
 

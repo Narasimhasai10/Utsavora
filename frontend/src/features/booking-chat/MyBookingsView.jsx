@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR } from '../dashboard-plan/engine/planner.js';
 import { getUserBookings, cancelUserBooking } from '../../shared/data-service/index.js';
+import { api, isLive } from '../../shared/api/client.js';
 import { unreadCountForCustomer, subscribeChat } from './chatStore.js';
 import CallModal from './CallModal.jsx';
+import { useI18n, isPastDateIST, getTodayIST, formatLocalizedDate } from '../../i18n/index.js';
 
 export default function MyBookingsView({
   user,
@@ -11,6 +13,7 @@ export default function MyBookingsView({
   onOpenChat,
   initialBookings
 }) {
+  const { t, lang } = useI18n();
   const userPhone = user?.phone || '9390075877';
   const [bookings, setBookings] = useState(initialBookings || []);
   const [isLoading, setIsLoading] = useState(initialBookings === undefined);
@@ -22,6 +25,50 @@ export default function MyBookingsView({
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [cancellingBooking, setCancellingBooking] = useState(null);
   const [activeCallVendor, setActiveCallVendor] = useState(null);
+
+  // Item 5: Review modal state
+  const [reviewBooking, setReviewBooking] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  const canLeaveReview = (b) => {
+    const st = String(b.status || '').toLowerCase();
+    const ps = String(b.paymentStatus || '').toLowerCase();
+    const isCancelledOrRejected = st.includes('cancel') || st.includes('reject') || st.includes('expired');
+    if (isCancelledOrRejected) return false;
+    if (b.review) return false;
+    const isPaidOrConfirmed = st === 'confirmed' || st === 'completed' || ps === 'paid';
+    const eventEndDate = b.endDate || b.date || '';
+    const endedIST = eventEndDate ? isPastDateIST(eventEndDate) : false;
+    return st === 'completed' || (isPaidOrConfirmed && endedIST);
+  };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!reviewBooking) return;
+    setReviewError('');
+    setReviewSubmitting(true);
+    try {
+      if (isLive()) {
+        await api.bookings.review(reviewBooking.id, reviewRating, reviewComment.trim());
+      }
+      setBookings((prev) => prev.map((item) => (
+        item.id === reviewBooking.id
+          ? { ...item, review: { rating: reviewRating, comment: reviewComment.trim() } }
+          : item
+      )));
+      setRefundNotice(t('reviews.submittedToast'));
+      setReviewBooking(null);
+      setReviewRating(5);
+      setReviewComment('');
+    } catch (err) {
+      setReviewError(err?.message || t('reviews.disabledNote'));
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   // Load user's bookings
   const loadBookings = async () => {
@@ -79,15 +126,15 @@ export default function MyBookingsView({
       const res = await cancelUserBooking(userPhone, cancellingBooking.id, 'User requested cancellation');
       const refundAmt = res?.refund?.amount || res?.refundAmount || res?.data?.refund?.amount;
       if (refundAmt) {
-        setRefundNotice(`Booking cancelled. Refund of ₹${Number(refundAmt).toLocaleString('en-IN')} has been initiated.`);
+        setRefundNotice(t('myBookings.cancelRefund', { amount: Number(refundAmt).toLocaleString('en-IN') }));
       } else {
-        setRefundNotice('Booking cancelled successfully.');
+        setRefundNotice(t('myBookings.cancelSuccess'));
       }
       setCancellingBooking(null);
       await loadBookings();
       setActiveTab('cancelled');
     } catch (err) {
-      setCancelError(err.message || 'Failed to cancel booking');
+      setCancelError(err.message || t('myBookings.cancelFailed'));
     }
   };
 
@@ -100,10 +147,10 @@ export default function MyBookingsView({
           onClick={onBack}
           style={{ background: 'transparent', border: 0, fontSize: '1.2rem', cursor: 'pointer', color: '#f8ebd8' }}
         >
-          ← Back
+          {t('common.back')}
         </button>
         <h1 style={{ fontFamily: 'Yatra One', fontSize: '1.6rem', color: '#f8ebd8', margin: 0 }}>
-          My bookings
+          {t('myBookings.title')}
         </h1>
         <div style={{ width: '40px' }} />
       </div>
@@ -111,27 +158,27 @@ export default function MyBookingsView({
       {/* Tabs: Upcoming / Past / Cancelled */}
       <div className="tabs" style={{ marginBottom: '24px', display: 'flex', gap: '8px' }}>
         {[
-          { id: 'upcoming', label: 'Upcoming' },
-          { id: 'past', label: 'Past' },
-          { id: 'cancelled', label: 'Cancelled' }
-        ].map(t => (
+          { id: 'upcoming', label: t('myBookings.upcoming') },
+          { id: 'past', label: t('myBookings.past') },
+          { id: 'cancelled', label: t('myBookings.cancelled') }
+        ].map(tItem => (
           <button
-            key={t.id}
+            key={tItem.id}
             type="button"
             className="tab"
-            aria-pressed={activeTab === t.id}
-            onClick={() => setActiveTab(t.id)}
+            aria-pressed={activeTab === tItem.id}
+            onClick={() => setActiveTab(tItem.id)}
             style={{
               padding: '8px 18px',
               borderRadius: '99px',
               border: '1.5px solid var(--line)',
-              background: activeTab === t.id ? 'var(--ink)' : 'var(--card)',
-              color: activeTab === t.id ? '#FFE7B0' : 'var(--text)',
+              background: activeTab === tItem.id ? 'var(--ink)' : 'var(--card)',
+              color: activeTab === tItem.id ? '#FFE7B0' : 'var(--text)',
               fontWeight: 600,
               cursor: 'pointer'
             }}
           >
-            {t.label}
+            {tItem.label}
           </button>
         ))}
       </div>
@@ -168,7 +215,7 @@ export default function MyBookingsView({
         >
           <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🪔</div>
           <div style={{ fontSize: '1rem', fontWeight: 600, color: '#f8ebd8' }}>
-            Loading your bookings...
+            {t('myBookings.loading')}
           </div>
         </div>
       ) : filteredBookings.length > 0 ? (
@@ -310,6 +357,62 @@ export default function MyBookingsView({
                     </button>
                   )}
                 </div>
+
+                {/* Item 5: Review section (only after event is completed in Asia/Kolkata & paid/confirmed) */}
+                {!isCancelled && (
+                  <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    {b.review ? (
+                      <div style={{ fontSize: '0.85rem', color: '#ffe7b0' }}>
+                        <strong>{t('reviews.yourReview')}:</strong> {'★'.repeat(b.review.rating || 0)}
+                        {b.review.comment ? <span style={{ color: '#c9b0b8', marginLeft: '6px' }}>"{b.review.comment}"</span> : null}
+                      </div>
+                    ) : canLeaveReview(b) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewBooking(b);
+                          setReviewRating(5);
+                          setReviewComment('');
+                          setReviewError('');
+                        }}
+                        style={{
+                          padding: '6px 14px',
+                          borderRadius: '8px',
+                          border: '1px solid var(--gold)',
+                          background: 'rgba(232, 184, 74, 0.14)',
+                          color: '#ffe7b0',
+                          cursor: 'pointer',
+                          fontSize: '0.85rem',
+                          fontWeight: 600
+                        }}
+                      >
+                        ★ {t('reviews.writeReview')}
+                      </button>
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          disabled
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--line)',
+                            background: 'transparent',
+                            color: 'var(--muted)',
+                            cursor: 'not-allowed',
+                            fontSize: '0.85rem',
+                            opacity: 0.6
+                          }}
+                        >
+                          ★ {t('reviews.writeReview')}
+                        </button>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                          {t('reviews.disabledNote')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -353,6 +456,56 @@ export default function MyBookingsView({
       )}
 
       {/* VIEW RECEIPT MODAL */}
+      {reviewBooking && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('reviews.writeReview')}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(18,6,12,0.78)', backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '16px' }}
+          onClick={() => setReviewBooking(null)}
+        >
+          <form
+            onSubmit={handleSubmitReview}
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(440px, 94vw)', background: '#2a141e', border: '1.5px solid var(--gold)', borderRadius: '20px', padding: '24px', color: '#f8ebd8' }}
+          >
+            <h3 style={{ fontFamily: 'Yatra One, serif', margin: '0 0 12px' }}>{t('reviews.writeReview')}</h3>
+            <div style={{ marginBottom: '12px' }}>
+              <div style={{ fontSize: '0.85rem', color: '#c9b0b8', marginBottom: '6px' }}>{t('reviews.ratingLabel')}</div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    style={{ background: 'transparent', border: 0, fontSize: '1.8rem', cursor: 'pointer', color: star <= reviewRating ? '#e8b84a' : '#6c515c' }}
+                    aria-label={`${star} stars`}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
+            <textarea
+              rows={3}
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              placeholder={t('reviews.commentPlaceholder')}
+              style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1px solid var(--line)', background: '#1f0d16', color: '#f8ebd8', marginBottom: '12px' }}
+            />
+            {reviewError && <div style={{ color: 'var(--rose)', fontSize: '0.82rem', marginBottom: '10px' }}>{reviewError}</div>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button type="button" onClick={() => setReviewBooking(null)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--line)', background: 'transparent', color: '#c9b0b8', cursor: 'pointer' }}>
+                {t('common.cancel')}
+              </button>
+              <button type="submit" disabled={reviewSubmitting} style={{ padding: '8px 18px', borderRadius: '8px', border: 0, background: 'var(--gold)', color: '#3a0a1e', fontWeight: 700, cursor: 'pointer' }}>
+                {t('reviews.submitReview')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {selectedReceipt && (
         <div
           style={{
